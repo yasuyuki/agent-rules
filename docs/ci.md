@@ -33,17 +33,11 @@ That environment has a custom deployment branch policy allowing only `main`;
 the workflow also checks the ref. Fork PR code never receives these secrets.
 The VM creates an unprivileged `native-e2e` account for the actual vendor CLI,
 keeps the fixture controller/source checkout unreadable to it, and retains the
-same consumer workspace and profile across fresh native processes. The job
-installs Claude Code and Codex CLI together for the daily `pair` cell; the
-weekly cron also runs each CLI-only cell. Manual dispatch accepts `codex` for
-the Codex-only cell. Antigravity and Cursor remain in the
-full Issue #19 acceptance backlog, but are not installed or authenticated by
-this two-vendor pilot. It records sanitized JSON per cell.
-`tests/native_e2e.py` requires a successful structured terminal event, a
-matching challenge and, for the skill probe, a matching proof file plus a
-completed helper tool event. Raw model transcripts and keys are not artifacts.
+same consumer workspace and profile across fresh native processes.
+The [native probe](../tests/native_e2e.py) records sanitized evidence for
+Claude Code and Codex. Raw transcripts and keys stay out of artifacts.
+Antigravity and Cursor remain in the Issue #19 backlog.
 
-The active pilot needs two secrets: `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`.
 Use dedicated test identities/projects,
 minimal vendor permissions, spending limits and revocable API keys. Store the
 keys as *environment* secrets in GitHub, never in a repository file or a chat.

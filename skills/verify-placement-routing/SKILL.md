@@ -76,11 +76,7 @@ Exit 0 means every row
 matched its expectation, exit 1 a mismatch, exit 2 a missing or wrong jar. A
 run takes a few seconds.
 
-| Rule | Checked | Expected |
-| --- | --- | --- |
-| `windows-sessions` | `PlacementNeverStalls`, `NoNewSessionOnDevelopment`, deadlock | pass |
-| `by-repo-kind` | `PlacementNeverStalls` | violated |
-| `by-target` | `NoNewSessionOnDevelopment` | violated |
+The [checker](scripts/check.py) defines the cases and expected outcomes.
 
 `by-repo-kind` is the workspace rule before #265. `by-target` starts on
 ubuntu-26-development when it is the only target. Both rows prove that their

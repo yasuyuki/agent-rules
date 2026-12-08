@@ -67,15 +67,7 @@ python3 -B skills/verify-rulesync-transaction/scripts/check.py --tla2tools /path
 
 Use `--out` to retain TLC evidence. See `scripts/check.py --help` for options.
 
-| Mutation | Invariant | Expected |
-| --- | --- | --- |
-| `none` | `NoClobber` | pass |
-| `none` | `AllOrNothing` | pass |
-| `none` | `NoStuck` | pass |
-| `skip-unowned-check` | `NoClobber` | violated |
-| `recover-skip-conflict` | `NoClobber` | violated |
-| `no-journal` | `AllOrNothing` | violated |
-| `no-temp-cleanup` | `NoStuck` | violated |
+The [checker](scripts/check.py) defines the cases and expected outcomes.
 
 The `none` rows check the current code. The mutation rows prove that each
 promise can fail. `skip-unowned-check` drops the "unowned file would be replaced"

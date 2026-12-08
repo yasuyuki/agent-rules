@@ -85,19 +85,7 @@ Each invariant runs on POSIX and on Windows, first with no other writer
 (`writers=0`, the retention rule's precondition that the root is owned and
 released) and then with one write by another process (`writers=1`).
 
-| Platform | Mutation | Invariant | Writers | Expected |
-| --- | --- | --- | --- | --- |
-| both | `none` | every invariant | 0 | pass |
-| both | `none` | `NoDeleteWithoutRecord`, `CompletedMeansRunDeletedAll`, `FailedMeansNothingDeleted`, `RerunZeroMeansAllDeleted`, `RetryCompletes` | 1 | pass |
-| windows | `none` | `DeletesOnlyRecordedContent` | 1 | pass |
-| posix | `none` | `DeletesOnlyRecordedContent` | 1 | finding F1 |
-| posix | `skip-readback` | `NoDeleteWithoutRecord` | 0 | violated |
-| windows | `no-handle-check` | `DeletesOnlyRecordedContent` | 1 | violated |
-| posix | `trust-own-count` | `CompletedMeansRunDeletedAll` | 1 | violated |
-| posix | `rerun-without-result` | `RerunZeroMeansAllDeleted` | 1 | violated |
-| windows | `count-from-filesystem` | `FailedMeansNothingDeleted` | 1 | violated |
-| posix | `forget-removing` | `FailedMeansNothingDeleted` | 1 | violated |
-| posix | `retry-same-record` | `RetryCompletes` | 0 | violated |
+The [checker](scripts/check.py) defines the cases and expected outcomes.
 
 The mutation rows prove that each promise can fail. `skip-readback` deletes
 after a record that reads back wrong. `no-handle-check` drops the identity check

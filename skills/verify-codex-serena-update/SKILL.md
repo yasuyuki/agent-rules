@@ -85,16 +85,7 @@ Use `--out` to retain TLC evidence. See `scripts/check.py --help` for options.
 It exits 0 when every job matched its expectation, 1 on any
 `MISMATCH`, and 2 when the jar is missing or wrong.
 
-| Mutation | Invariant | Expected |
-| --- | --- | --- |
-| `none` | every invariant | pass |
-| `no-compare` | `NoClobber` | violated |
-| `share-handle` | `NoClobber` | violated |
-| `rollback-any-bytes` | `RollbackAuthorized` | violated |
-| `backup-after-write` | `OriginalRecoverable` | violated |
-| `backup-overwrite` | `OriginalRecoverable` | violated |
-| `skip-readback` | `ChangedMeansWritten` | violated |
-| `no-recovery` | `ErrorMeansUntouched` | violated |
+The [checker](scripts/check.py) defines the cases and expected outcomes.
 
 The mutation rows prove that each promise can fail. `no-compare` drops the
 comparison under the handle in `_publish`. `share-handle` lets another writer

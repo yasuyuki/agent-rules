@@ -93,15 +93,7 @@ Use `--out` to retain TLC evidence. See `scripts/check.py --help` for options.
 It exits 0 when every job matched its expectation, 1 on any
 `MISMATCH`, and 2 when the jar is missing or wrong.
 
-| Mutation | Invariant | Expected |
-| --- | --- | --- |
-| `none` | every invariant | pass |
-| `install-reuses-half-prefix` | `InstallResumes` | violated |
-| `edit-without-restore` | `SwitchResumes` | violated |
-| `rerun-skips-task` | `AdoptedAfterChecks`, `AdoptedLeavesNoTask` | violated |
-| `pending-retire-adopts` | `AdoptedLeavesNoTask` | violated |
-| `apply-trusts-precheck` | `AdoptedIsLive` | violated |
-| `ignore-checks` | `AdoptedAfterChecks` | violated |
+The [checker](scripts/check.py) defines the cases and expected outcomes.
 
 Each mutation removes one guard. `install-reuses-half-prefix` lets the reuse
 loop raise on a prefix without an interpreter. `edit-without-restore` drops

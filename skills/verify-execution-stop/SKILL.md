@@ -96,16 +96,7 @@ Exit 0 means every check
 matched its expectation. Exit 1 means a mismatch. Exit 2 means the jar is
 missing or has the wrong hash.
 
-| Mutation | Invariant | Race | Expected |
-| --- | --- | --- | --- |
-| `none` | all six promises | 0 and 1 | pass |
-| `stop-ignores-interrupt` | `NoDemandWhilePaused` | 0 | violated |
-| `complete-without-receipts` | `NoCompleteWithoutEvidence` | 0 | violated |
-| `trust-advanced` | `NoRepeatedDemandWithoutEvidence` | 0 | violated |
-| `cancel-keeps-active` | `CancelledNeverContinues` | 0 | violated |
-| `complete-keeps-active` | `NoHandoffAfterFinish` | 0 | violated |
-| `cancel-looks-interrupted` | `EveryStopHasReason` | 0 | violated |
-| `review-overwrites-interrupt` | `NoDemandWhilePaused` | 1 | violated |
+The [checker](scripts/check.py) defines the cases and expected outcomes.
 
 The mutation rows prove that each promise can fail. `stop-ignores-interrupt`
 drops the `interrupted` check at Stop. `complete-without-receipts` drops the
