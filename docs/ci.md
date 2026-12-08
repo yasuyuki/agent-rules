@@ -210,10 +210,7 @@ runs are distinct evidence.
 ## Coverage and diagnostics
 
 [The workflow](../.github/workflows/ci.yml) owns exact commands, versions,
-partitions and installed-wheel selections. Full CI covers Windows/Linux and
-Python 3.14, with one checkout job and a separate package job per configuration. The two existing `test` gates require successful documentation
-checks and either successful heavy matrices or their classification-authorized
-skip. Failures, cancellation and unexpected skips cannot satisfy them.
+partitions and installed-wheel selections.
 
 | Boundary | Evidence |
 | --- | --- |

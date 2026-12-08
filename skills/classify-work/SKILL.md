@@ -44,9 +44,7 @@ permissive-approval environment for non-permissive Windows interoperation.
 Run the read-only `place.py classify --catalog … --work …
 --prefer-environment …` entry point, using `--json` for structured reuse. A
 capability declaration is evidence for a proposed route, not proof of current
-remote reachability or permission to execute. Preserve purpose and lifecycle
-rules: pending environments are for construction/repair; retained environments
-need explicit selection; retired/unclassified environments are not candidates.
+remote reachability or permission to execute.
 
 Present per-phase classifications, candidates, reasons, preparation and missing
 conditions. Separately show holds, natural-event waits and missing executor

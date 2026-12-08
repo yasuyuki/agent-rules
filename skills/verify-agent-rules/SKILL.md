@@ -25,9 +25,9 @@ python3 skills/verify-agent-rules/scripts/verify.py \
 ```
 
 For a distributed copy, invoke its own `scripts/verify.py` and still pass the
-selected checkout with `--repo`; do not infer one from `HOME`. `--doctor-only`
-checks the selected inputs and writes evidence but does not run a feature.
-The helper's `--help` is the authority for options.
+selected checkout with `--repo`; do not infer one from `HOME`. See the helper's
+`--help` for options. A Doctor-only run checks prerequisites and records
+evidence for those checks.
 
 The helper uses the public `bin/place.py` subprocess interface, standard
 library, Git, synthetic source inputs, a new private scratch directory, and a
@@ -41,15 +41,9 @@ zero CLI exit alone is insufficient. It records the selected revisions and
 input/helper hashes, commands and output, assertions, snapshots, and cleanup
 in the printed `result.json`.
 
-Report the result only after reading its feature states, assertions, retained
-artifacts, and `cleanup.ok`. `pass` means every selected feature and cleanup
-passed; `fail` is a mismatch or execution/cleanup failure; `blocked` is an
-unmet safe prerequisite; `not-run` is Doctor-only. Exit codes are respectively
-0, 1, 2, and 3. A default run deliberately leaves composition `not-run`; a
-successful synthetic projection does not prove native agent loading
-or obedience, package CLI, other layouts/OSes, remote placement, or deployment.
-Each session needing proof must produce fresh evidence rather than inherit a
-saved pass.
+Read the feature states, assertions, retained artifacts, and `cleanup.ok`
+before reporting. Use the feature map to interpret the scope of the result.
+Report OS and layout only for the fixture actually exercised.
 
 Run `python3 tests/test_verification_skill.py` when changing the proof
 mechanism. It tests detector behavior, not another feature run.

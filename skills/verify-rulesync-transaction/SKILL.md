@@ -71,11 +71,9 @@ On the Windows controller, in PowerShell:
 & "C:/Users/flame/AppData/Local/Programs/Python/Python314/python.exe" -B skills/verify-rulesync-transaction/scripts/check.py --tla2tools "C:/Users/flame/AppData/Local/tlaplus/1.7.4/tla2tools.jar" --java "C:/Program Files/Microsoft/jdk-25.0.5.21-hotspot/bin/java.exe"
 ```
 
-The script runs seven TLC jobs, one invariant each, in about 10 seconds. It prints
-one line per job. Pass `--out <new directory>` to keep each job's `tlc.out`;
-without it the outputs are deleted after the run. It exits 0
-when every job matched its expectation, 1 on any `MISMATCH`, and 2 when the jar
-is missing or wrong.
+Use `--out` to retain TLC evidence. See `scripts/check.py --help` for options.
+Exit 0 means every job matched its expectation, exit 1 indicates a mismatch,
+and exit 2 indicates a missing or invalid jar.
 
 | Mutation | Invariant | Expected |
 | --- | --- | --- |

@@ -89,10 +89,8 @@ other jar by SHA-256. From the agent-rules checkout:
 python3 -B skills/verify-adopt-lifecycle/scripts/check.py --tla2tools /path/to/tla2tools.jar --java /path/to/java
 ```
 
-`--tla2tools` and `--java` default to `$TLA2TOOLS` and `$JAVA`. The script runs
-12 TLC jobs, one invariant each, in about 10 seconds, and prints one line per
-job. Pass `--out <new directory>` to keep each job's `tlc.out`; without it the
-outputs are deleted. It exits 0 when every job matched its expectation, 1 on any
+Use `--out` to retain TLC evidence. See `scripts/check.py --help` for options.
+It exits 0 when every job matched its expectation, 1 on any
 `MISMATCH`, and 2 when the jar is missing or wrong.
 
 | Mutation | Invariant | Expected |

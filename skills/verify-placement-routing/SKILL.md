@@ -71,8 +71,8 @@ other jar by SHA-256. From the agent-rules checkout:
 python3 -B skills/verify-placement-routing/scripts/check.py --tla2tools /path/to/tla2tools.jar --java /path/to/java --routes <agent-environment>/pstack/environments.json
 ```
 
-`--tla2tools` and `--java` default to `$TLA2TOOLS` and `$JAVA`. Pass `--out`
-with a new directory to keep the raw TLC output. Exit 0 means every row
+Use `--out` to retain TLC evidence. See `scripts/check.py --help` for options.
+Exit 0 means every row
 matched its expectation, exit 1 a mismatch, exit 2 a missing or wrong jar. A
 run takes a few seconds.
 

@@ -406,28 +406,13 @@ internals of a custom launcher.
 
 Report plugins are separate from vendor agent plugins. Explicit `--plugin-dir`
 locations contain trusted Python modules executed as the current user; there is
-no automatic discovery or dependency installation. An API v1 module exports
-`PLUGIN_API_VERSION = 1` and `get_platforms()` returning adapter objects. Each
-object supplies a unique ID, display name, PATH candidates and restrictions,
-plus methods to construct version/query arguments and parse their responses.
-The built-ins in [agent_report.py](../bin/agent_report.py) are working examples;
-`load_platforms` and `validate_data` own the exact interface and schema.
+no automatic discovery or dependency installation. Use the built-in adapters
+in [agent_report.py](../bin/agent_report.py) as examples. See `load_platforms` and
+`validate_data` for the plugin API and result schema.
 
-For adapter authors, the interface consists of:
-
-| Member | Purpose |
-| --- | --- |
-| `id`, `name`, `cli_candidates`, `restrictions` | Unique platform ID, display label, ordered PATH command names, and diagnostic limitations |
-| `version_args()` | Return literal arguments for a version query |
-| `parse_version(stdout)` | Return a version token, not arbitrary output |
-| `query_args(target)` | Return literal arguments for a fresh metadata query in the target directory |
-| `parse_response(stdout)` | Extract final metadata and reject failed/incomplete product responses |
-
-The result has `files`, `skills`, and `unknowns` lists. Items use a required
-nonempty `name` and optional string `path`, `source`, `role`, `scope`, and `state`.
-For a skill, distinguish its body reported `loaded` from merely `available`;
-use `unknown` when that cannot be established. A non-file origin belongs in
-`source`, not an invented local path. Omitted categories become unknowns.
+For a skill, distinguish its body reported `loaded` from merely `available`.
+Use `unknown` when the session cannot establish the state. Put non-file origins
+in `source`.
 
 Argument construction must be side-effect-free; only the collector launches
 CLIs. Query a fresh read-only session and return final normalized metadata in
