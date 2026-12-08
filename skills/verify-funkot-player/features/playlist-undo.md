@@ -15,13 +15,8 @@ In the selected checkout, inspect these existing sources before running:
 - `docs/ui-design.md`, browser verification and native boundary.
 - `README.md`, the named playlist's saved order and playback position.
 
-The helper runs this test in its isolated frontend copy through one existing
-`npm run ui:capture` invocation that names every feature's spec file and joins
-the exact titles in `--grep`, with `--reporter=json --output "$run_evidence/results"`.
-
-`PLAYWRIGHT_JSON_OUTPUT_NAME` points to that run's `playwright.json`.
-Preparation and readiness are owned by `playwright.config.mjs`. Vite serves
-`http://127.0.0.1:1422/tests/ui/`; the page must show `section.queue`.
+The [helper](../scripts/verify.py) runs the named test through `npm run
+ui:capture`. Preparation and readiness are owned by `playwright.config.mjs`.
 The narrow project first clicks the `Up next` tab.
 
 The existing test selects the first `Select Pulse` button and simulates an

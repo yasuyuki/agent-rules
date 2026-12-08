@@ -7,11 +7,8 @@ inputs, and records its revision, dirty state, and hash. The helper copies that
 example into scratch; it never reads a live private catalog or changes an actual
 environment checkout.
 
-In addition to [placement](placement.md), it requires these independently
-checked outcomes:
+The [helper](../scripts/verify.py) checks composition and input preservation
+in addition to [placement](placement.md).
 
-1. Repeated public `--rules` composition projects both the copied example and
-   a synthetic workspace rule; after an update, both remain and the selected
-   dependency hash is unchanged.
 Live bindings, controller dispatch, Windows, package CLI, remote placement, and
 native agent loading remain `not-run`. It does not authorize deployment.

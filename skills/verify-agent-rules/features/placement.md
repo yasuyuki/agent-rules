@@ -5,17 +5,9 @@ new local project and synthetic declaration, rule, and skill inputs. It requires
 Python 3.14, Git, and a readable checkout with `bin/place.py`, `placement.json`,
 `rules/`, and `skills/`; it needs no agent installation or authentication.
 
-Before each operation, the helper declares and later records these independent
-expectations:
-
-1. The first apply creates one blue managed probe section, copies the probe skill
-   and its reference bytes, and preserves seeded local instructions, an unrelated
-   file, and an unmarked hand-written skill.
-2. A check succeeds. The source rule is then changed to green; reapply/check
-   leaves one green section, removes blue, and preserves the other content.
-3. A source skill colliding with the unmarked hand-written skill is rejected and
-   leaves the project byte-identical. This expected rejection proves safe update;
-   it is not a failed verification.
+The [verification helper](../scripts/verify.py) defines the synthetic inputs
+and assertions for initial projection, update, and collision rejection. An
+expected collision is successful evidence when it preserves the output tree.
 
 The helper snapshots output and compares it itself, so public CLI success does
 not substitute for persisted-content checks. Its fixture uses supported inputs

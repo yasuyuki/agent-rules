@@ -75,6 +75,25 @@ class DocsCheckTests(unittest.TestCase):
         })
         self.assertEqual(problems, [])
 
+    def test_host_profile_paths_are_rejected_even_in_command_examples(self):
+        problems = self.check({
+            "skills/example/SKILL.md": r'''
+```console
+& "C:/Users/operator/AppData/Local/Programs/Python/Python314/python.exe" --version
+```
+
+`C:\Users\operator\work\rules`
+[local](/home/operator/private.md)
+`/Users/operator/work/rules`
+`$HOME/work/rules`
+`/home/<user>/work/rules`
+`C:/Users/Public/tools`
+''',
+        })
+        self.assertEqual([problem.target for problem in problems],
+                         ["line 3", "line 6", "line 7", "line 8"])
+        self.assertTrue(all("use a home-relative path" in problem.message for problem in problems))
+
     def test_short_inner_fence_does_not_end_a_longer_fenced_example(self):
         problems = self.check({
             "README.md": """````markdown

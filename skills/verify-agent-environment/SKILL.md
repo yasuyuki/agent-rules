@@ -61,8 +61,7 @@ rejection. A zero exit alone cannot pass.
 
 Read the printed `result.json`, its assertions, command logs, and saved output
 snapshots. `feature_result` describes this one entry point. `result` also
-requires successful cleanup and retained evidence. Exit codes are 0 for `pass`,
-1 for `fail`, 2 for `blocked`, and 3 for `not-run`.
+requires successful cleanup and retained evidence.
 
 ## Cleanup and report
 

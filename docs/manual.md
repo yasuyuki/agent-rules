@@ -228,13 +228,9 @@ This mode includes the checkout's `rules/` and `skills/`; repeated `--rules` and
 own policies. Site/workspace/scope filters limit the selected rows. Apply restores
 affected targets if its post-check fails; check compares managed bytes with source.
 
-Rule frontmatter requires `id`, `title`, and `summary`. An optional `tools` list
-restricts consumers; tool-specific `<!-- binding: TOOL -->` sections add their
-text to shared policy. [placement.json](../placement.json) is the authority for
-tool IDs, file layouts and supported artifact kinds. The
-[source loaders](../bin/rules.py) validate names, metadata and collisions.
-Edit these sources, never managed sections or distributed copies. Malformed
-managed markers must be repaired before projection can proceed.
+[The source loader](../bin/rules.py) validates rule metadata and bindings.
+[Placement conventions](../placement.json) define tool IDs and layouts.
+Edit canonical sources and repair malformed managed markers before projection.
 
 To consume selected canonical `.rule.md` policies with the new backend, export
 explicit inputs to a new disposable source tree:

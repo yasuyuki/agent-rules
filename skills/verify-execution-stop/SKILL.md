@@ -91,12 +91,8 @@ other jar by SHA-256. From the agent-rules checkout:
 python3 -B skills/verify-execution-stop/scripts/check.py --tla2tools /path/to/tla2tools.jar --java /path/to/java
 ```
 
-Use `--out` to retain TLC evidence. See `scripts/check.py --help` for options.
-Exit 0 means every check
-matched its expectation. Exit 1 means a mismatch. Exit 2 means the jar is
-missing or has the wrong hash.
-
-The [checker](scripts/check.py) defines the cases and expected outcomes.
+See the [checker](scripts/check.py) for expected outcomes and its `--help` for
+retaining TLC evidence.
 
 The mutation rows prove that each promise can fail. `stop-ignores-interrupt`
 drops the `interrupted` check at Stop. `complete-without-receipts` drops the

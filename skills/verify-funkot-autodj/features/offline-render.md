@@ -10,30 +10,9 @@ clip per transition, and reusable analysis-cache entries. `--transitions-only`
 exports the same windows without the rest of the mix.
 
 The helper invokes the actual `funkot-autodj -l --render` binary built from the
-selected committed source. Fixtures come from the existing `gen_synth` example.
-The playlist includes comments, a blank line, and relative paths. It contains
-`track_a_180_i16_o16.wav` and `track_b_178_i32_o8.wav` in that order.
-
-## Operations and observations
-
-1. Generate synthetic tracks in this run's scratch directory.
-2. Render `mix.wav` with a fresh `--cache-dir`, `--wav-format f32`,
-   `--sample-rate 44100`, `--jobs 2`, `--render-speed 0`, `--no-loop`, and
-   `--transition-clip-seconds 60`.
-3. Render `only.wav` with the same inputs and `--transitions-only`.
-4. Check both WAVs and the one WAV under `mix_transitions/`. Each has finite,
-   nonzero stereo float32 samples at 44100 Hz. The full mix is longer than
-   60 seconds. The clip is longer than 0.5 seconds. `only.wav` is shorter
-   than the mix and has exactly the exported clip's sample data.
-5. Check two JSON caches under the isolated cache directory. Their names match
-   the original tracks' content identities. Version, file identity, positive
-   frame counts, tempo, and section lengths are valid. Reanalysis is not pending.
-6. Retain observations, contents of both caches, command logs, and hashes.
-   Remove owned scratch state and confirm those records still exist.
-
-The full interpreter invocation, cwd, build prerequisites, preparation, judgment,
-and cleanup are in [SKILL.md](../SKILL.md). `scripts/verify.py` requires only the
-Python standard library and the declared external build tools.
+selected committed source. The [helper](../scripts/verify.py) builds the synthetic playlist, renders
+both forms, compares the clip samples, and checks analysis identities. Use the
+[skill recipe](../SKILL.md) to retain a fresh result.
 
 ## Contract sources
 

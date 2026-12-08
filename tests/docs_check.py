@@ -13,6 +13,11 @@ HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)(.*?)\1(?!`)", re.DOTALL)
 
+PROFILE_PATH = re.compile(
+    r"""(?<![\w:/\\.-])(?:(?i:[a-z]:[/\\]users[/\\](?!public[/\\]))|/(?:home|Users)/)"""
+    r"""[\w][\w .@-]*[/\\]"""
+)
+
 
 @dataclass(frozen=True)
 class Problem:
@@ -109,16 +114,22 @@ def check_documents(root):
     for source in _tracked_markdown(root):
         try:
             source.resolve().relative_to(root)
-            text = _without_code(source.read_text(encoding="utf-8"))
+            text = source.read_text(encoding="utf-8")
         except (OSError, UnicodeError, ValueError):
             continue
-        for match in LINK.finditer(text):
+        relative_source = source.relative_to(root)
+        for number, line in enumerate(text.splitlines(), 1):
+            if PROFILE_PATH.search(line):
+                problems.append(Problem(
+                    relative_source, f"line {number}",
+                    "host profile path; use a home-relative path or a placeholder",
+                ))
+        for match in LINK.finditer(_without_code(text)):
             raw = match.group(1)
             target = _local_target(source, raw, root)
             if target is None:
                 continue
             path, fragment = target
-            relative_source = source.relative_to(root)
             if not path.is_file():
                 problems.append(Problem(relative_source, raw, "missing local target"))
             elif fragment and fragment not in _headings(path):
@@ -132,8 +143,8 @@ def main(argv=None):
     for problem in problems:
         print(problem, file=sys.stderr)
     if not problems:
-        print("OK: checked tracked Markdown in README.md, docs/, rules/, and skills/; "
-              "excluded code examples, placeholders, external/absolute/out-of-root links, "
+        print("OK: checked profile paths and local references in tracked Markdown in README.md, docs/, rules/, and skills/; "
+              "link checks exclude code examples, placeholders, external/absolute/out-of-root links, "
               "and unsupported Markdown link forms.")
     return 1 if problems else 0
 
