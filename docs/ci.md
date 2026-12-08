@@ -17,34 +17,12 @@ interpreter for `tests/test_project.py`. Run installed `agent-rules --version`
 and `--help` outside the source tree as CI does. This distinguishes packaged
 code/data from imports accidentally satisfied by the checkout.
 
-The installed-entry test also creates one nonce-bearing rule and one skill with
-a relative support file from `tests/fixtures/native-e2e/`. It tests the Claude,
-Codex and Cursor outputs and their combination, each in a separate disposable
-project with new nonces. Antigravity's project output is Codex's, and without a
-vendor CLI it has no other path. Each round uses the installed CLI for apply, check, unchanged
-reapply and empty-source rollback; it checks the ownership manifest, support
-file, unowned sentinel and refusal to repair a missing owned support file.
-These are placement tests. They do not assert that a vendor CLI loaded or
-forgot the rule or skill.
+The [installed-entry test](../tests/test_project.py) verifies file placement.
+Use native CLI acceptance to verify discovery and removal in agent sessions.
 
-Package jobs also install from the checkout with the public `pip install .`
-route into another clean environment. Instead of repeating the fixture, they run
-[install_equivalence.py](../tests/install_equivalence.py) against the tested
-wheel environment. Both interpreters must import the package from their own
-site-packages outside the checkout and report the same Python build and
-installed distributions. Every site-packages file must have the same bytes.
-Each `RECORD` must match the files actually present, with no unrecorded file in
-the distribution's directories. Each console launcher must start its own
-interpreter and otherwise hold the same stub and script. The only excluded
-differences are `direct_url.json` (the PEP 610 install origin), `RECORD`'s own
-hashes of those files, bytecode caches, the launcher's interpreter path and the
-timestamps pip writes into a Windows launcher. The source launcher then runs
-`--version` and `--help`, and both installations are uninstalled.
-`tests/test_install_equivalence.py` builds disposable installations and
-requires a failure for a missing, changed or extra file, a `RECORD` that
-disagrees with a file, changed entry-point metadata, a missing or altered
-launcher, an import from outside site-packages, a different version, an extra
-distribution and a different Python build.
+The [package job](../.github/workflows/ci.yml) uses
+[install_equivalence.py](../tests/install_equivalence.py) to verify that
+`pip install .` produces the same installation as the tested wheel.
 
 ## Native CLI acceptance (#19)
 

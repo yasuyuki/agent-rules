@@ -58,22 +58,14 @@ need this check.
 ## Run
 
 Requires Python 3.12 or later, Java 11 or later, and `tla2tools.jar` 1.7.4 from
-<https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4>. The script refuses any
-other jar by SHA-256. From the agent-rules checkout on Linux:
+<https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4>. From the agent-rules
+checkout:
 
 ```sh
 python3 -B skills/verify-rulesync-transaction/scripts/check.py --tla2tools /path/to/tla2tools.jar --java java
 ```
 
-On the Windows controller, in PowerShell:
-
-```console
-& "C:/Users/flame/AppData/Local/Programs/Python/Python314/python.exe" -B skills/verify-rulesync-transaction/scripts/check.py --tla2tools "C:/Users/flame/AppData/Local/tlaplus/1.7.4/tla2tools.jar" --java "C:/Program Files/Microsoft/jdk-25.0.5.21-hotspot/bin/java.exe"
-```
-
 Use `--out` to retain TLC evidence. See `scripts/check.py --help` for options.
-Exit 0 means every job matched its expectation, exit 1 indicates a mismatch,
-and exit 2 indicates a missing or invalid jar.
 
 | Mutation | Invariant | Expected |
 | --- | --- | --- |
