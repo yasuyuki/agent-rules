@@ -9,7 +9,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 
-PURPOSES = {"normal-development", "rule-experiment", "product-development", "operator", "recovery"}
+PURPOSES = {"normal-development", "rule-experiment", "product-development", "operator", "recovery",
+            "validation-offload"}
 STATES = {"pending", "active", "retained", "retired", "unclassified"}
 CAPABILITY_STATES = {"available", "preparable", "unavailable", "unknown"}
 TOOL_CONFIG_HOMES = json.loads((Path(__file__).resolve().parents[1] / "placement.json").read_text(encoding="utf-8"))["tools"]

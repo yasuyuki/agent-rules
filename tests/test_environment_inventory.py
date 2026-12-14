@@ -66,6 +66,12 @@ with tempfile.TemporaryDirectory() as directory:
         "type": "placement-tsv", "host": "remote", "paths": {},
     }
 
+    # A validation offload is registered but is no development candidate.
+    path = root / "offload.json"
+    write_catalog(path, {"placement": local_source}, environment(purposes=["validation-offload"]))
+    _catalog, _sources, records = inventory.load_catalog(path, purpose="normal-development")
+    assert records[0]["candidate"] is False, records[0]
+
     # Sources used only by an agent must still make catalog check fail closed.
     path = root / "agent-source.json"
     write_catalog(path, {"placement": local_source, "agent-runtime": unavailable_source}, environment(agents=[{

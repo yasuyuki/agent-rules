@@ -13,12 +13,10 @@ binding from its placement instructions before changing inventory.
 
 Use `place.py list --catalog <catalog> --purpose <purpose> --json` and preserve
 the requested purpose: no match does not authorize a normal-development fallback.
-Purpose and lifecycle establish eligibility only. Before selection, use
-`classify-work` and read-only `place.py classify` to compare the requested
-approval/sandbox boundary, interoperability, acceptance risk, and prohibitions
-against capability evidence. OS/distro names and active state do not establish
-those facts; unknown remains unknown and cannot justify selection or a
-contract-changing preparation.
+Purpose and lifecycle establish eligibility only; select among candidates with
+`classify-work`. A purpose that contradicts the workspace's documented decision
+on where sessions start is a catalog defect: fix it as an environment change
+below instead of selecting from it.
 
 For work that changes placement or state, list every environment it must
 update. Select a starting environment whose recorded routes reach each of
