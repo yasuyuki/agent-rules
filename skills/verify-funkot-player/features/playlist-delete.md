@@ -18,7 +18,7 @@ In the selected checkout, inspect these existing sources before running:
 
 The helper runs this test in the same `npm run ui:capture` invocation as the
 other features, selected by its exact title from `tests/ui/playlist.spec.mjs`.
-The narrow project first clicks the `Up next` tab.
+Both `desktop` and `narrow` projects first click the `Up next` tab (`tests/ui/nav.mjs`).
 
 Drive uses only rendered controls:
 

@@ -29,6 +29,8 @@ def wav(path, seconds, value):
     path.write_bytes(b'RIFF' + struct.pack('<I', len(chunks)+4) + b'WAVE' + chunks)
 
 args = sys.argv[1:]
+if os.environ.get('AUTODJ_FIXTURE_FAULT') == 'check-no-context' and 'WORKSPACE_LIFECYCLE_CONTEXT' in os.environ:
+    sys.exit(99)
 if '--artifact-complete' in args:
     sys.exit(0)
 if Path(sys.argv[0]).name == 'gen_synth':
@@ -142,6 +144,16 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(record["feature_result"], "fail")
         self.assertIn("exactly two analysis caches", record["error"])
         self.assertEqual(record["commands"][-1]["exit_code"], 0)
+
+    def test_lifecycle_context_does_not_leak_to_children(self):
+        env = {**self.env,
+               "WORKSPACE_LIFECYCLE_CONTEXT": json.dumps({"owner_receipt_dir": str(self.root / "outside")}),
+               "AUTODJ_FIXTURE_FAULT": "check-no-context"}
+        completed = subprocess.run(self.args, env=env, capture_output=True, text=True)
+        self.assertEqual(completed.returncode, 0, completed.stderr or completed.stdout)
+        record = json.loads(Path(json.loads(completed.stdout)["record"]).read_text())
+        self.assertEqual(record["feature_result"], "pass")
+        self.assertTrue(record["cleanup"]["ok"])
 
     def test_missing_source_is_blocked_without_drive(self):
         missing = self.root / "missing"

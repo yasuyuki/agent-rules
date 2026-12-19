@@ -1,6 +1,6 @@
 # Offline playlist render
 
-Verified on Linux with Codex against engine revision `5b00c2f`.
+Last live-verified on Linux against engine revision `849b9f3`.
 Execute the [skill recipe](../SKILL.md) with a new evidence directory for later runs.
 
 ## Behavior and entry point

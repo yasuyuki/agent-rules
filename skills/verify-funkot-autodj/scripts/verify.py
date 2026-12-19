@@ -133,6 +133,8 @@ def verify(args):
     scratch = None
     driving = False
     binary = None
+    env = os.environ.copy()
+    env.pop("WORKSPACE_LIFECYCLE_CONTEXT", None)
 
     def save():
         result_file.write_text(json.dumps(record, indent=2) + "\n")
@@ -143,7 +145,7 @@ def verify(args):
         record["commands"].append(entry)
         save()
         with log.open("wb") as stream:
-            process = subprocess.Popen(entry["argv"], cwd=cwd, stdout=stream,
+            process = subprocess.Popen(entry["argv"], cwd=cwd, env=env, stdout=stream,
                                        stderr=subprocess.STDOUT, start_new_session=True)
             entry["process_group"] = process.pid
             save()
@@ -158,12 +160,14 @@ def verify(args):
         save()
         if entry["exit_code"]:
             raise RuntimeError(f"Command failed: {log.name}")
-        return log.read_text()
+        return log.read_text(encoding="utf-8", errors="replace")
 
     try:
         save()
-        if not sys.platform.startswith("linux") or not all(shutil.which(x) for x in ("git", "cargo", "rustc")):
-            raise RuntimeError("Requires Linux, Python 3.14, Git, Cargo and Rust")
+        if (not sys.platform.startswith("linux")
+                or sys.version_info < (3, 9)
+                or not all(shutil.which(x) for x in ("git", "cargo", "rustc"))):
+            raise RuntimeError("Requires Linux, Python 3.9+, Git, Cargo and Rust")
         if Path(run(["git", "rev-parse", "--show-toplevel"]).strip()).resolve() != repo:
             raise RuntimeError("Select the Funkot repository root")
         record["revision"] = run(["git", "rev-parse", "HEAD"]).strip()
