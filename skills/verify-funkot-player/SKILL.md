@@ -6,10 +6,10 @@ license: MIT
 
 # Verify Funkot Player
 
-Verified on Linux with Claude Code against player revision `1a3d3f2` for both
-features. The fresh-session replay and wrong-Undo-response challenge ran with
-Codex at `666fc4b`. Each future run requires its own evidence; this result does
-not certify another revision.
+Last live-verified on Linux against player revision `03c4104` for both
+features. The initial fresh-session replay and wrong-Undo-response challenge
+ran with Codex at `666fc4b`. Each future run requires its own evidence; this
+result does not certify another revision.
 
 Use an explicitly selected `funkot-player` checkout. Read its `AGENTS.md`,
 `CONTEXT.md`, `.claude/skills/ui-design/SKILL.md`, and `docs/ui-design.md`.
@@ -17,9 +17,10 @@ The [feature index](features/README.md) defines the proven boundary.
 
 ## Run the browser proof
 
-Run on Linux with Python 3.14, Git, Node.js, npm, and the Chromium runtime
-required by the target's pinned Playwright package. The host must already
-provide Chromium system libraries. This recipe needs npm registry and
+Run on Linux with Python 3.12+, Git, Node.js, npm, and npx matching the
+target's toolchain requirements (`toolchain.versions`). The host only needs
+Chromium system libraries because the helper installs the pinned Chromium
+browser into its scratch directory. This recipe needs npm registry and
 Playwright download access when their caches are empty. It installs no agent,
 native app, audio engine, Docker image, or system package.
 

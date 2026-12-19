@@ -11,13 +11,13 @@ In the selected checkout, inspect these existing sources before running:
 
 - `tests/ui/queue-ui.spec.mjs`, test `playlist removal keeps Undo and a poll retains the selected occurrence`.
 - `tests/ui/fixture.ts`, synthetic `queue_state` and `playlist_command` responses.
-- `src/components/Queue.svelte`, removal and Undo handlers.
+- `src/components/Queue.svelte`, `src/lib/toast.svelte.ts`, `src/components/Toast.svelte`, and `src/lib/state.svelte.ts`, removal, Undo button/timer/dismiss, and IPC handlers.
 - `docs/ui-design.md`, browser verification and native boundary.
 - `README.md`, the named playlist's saved order and playback position.
 
 The [helper](../scripts/verify.py) runs the named test through `npm run
 ui:capture`. Preparation and readiness are owned by `playwright.config.mjs`.
-The narrow project first clicks the `Up next` tab.
+Both `desktop` and `narrow` projects first click the `Up next` tab (`tests/ui/nav.mjs`).
 
 The existing test selects the first `Select Pulse` button and simulates an
 incoming revision before Drive. That setup tests selection retention, not a

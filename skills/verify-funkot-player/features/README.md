@@ -7,3 +7,11 @@
 
 Other playlist operations, library tags, native persistence and restart, audio
 output, OS dialogs, Android controls, and Windows WebView2 are not-run.
+
+Major user-facing UI surfaces added since `1a3d3f2` remain outside this recipe
+and are `not-run`: the three-tab shell and dock (`src/App.svelte`), search
+entry (`src/components/SearchEntry.svelte`), track detail panel
+(`src/components/TrackPanel.svelte`), tag editor
+(`src/components/TagEditor.svelte`), playlist management and duration display
+(`src/components/Playlists.svelte`), and play history
+(`src/components/History.svelte`).

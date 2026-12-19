@@ -25,7 +25,7 @@ FEATURES = {
         "spec": "tests/ui/playlist.spec.mjs", "capture": "delete-source-failure",
         "expect": [{"kind": "delete", "id": "night", "confirm_name": "Night set with an intentionally very long name"}] * 2},
 }
-INPUTS = ["src", "tests/ui", "index.html", "package.json", "package-lock.json",
+INPUTS = ["src", "tests/ui", "public", "index.html", ".npmrc", "package.json", "package-lock.json",
           "playwright.config.mjs", "svelte.config.js", "tsconfig.json", "vite.config.ts"]
 NOT_RUN = ["native IPC", "disk persistence and restart", "audio", "OS dialogs",
            "Windows WebView2", "Android", "other browser features"]
@@ -123,12 +123,14 @@ def main():
         save()
         if entry["exit_code"]:
             raise RuntimeError(f"Command failed; inspect {log.name}")
-        return log.read_text()
+        return log.read_text(encoding="utf-8", errors="replace")
 
     try:
         save()
-        if not os.sys.platform.startswith("linux") or not all(shutil.which(x) for x in ("git", "node", "npm")):
-            raise RuntimeError("Requires Linux process groups, Git, Node.js and npm")
+        if (not os.sys.platform.startswith("linux")
+                or os.sys.version_info < (3, 12)
+                or not all(shutil.which(x) for x in ("git", "node", "npm", "npx"))):
+            raise RuntimeError("Requires Linux process groups, Python 3.12+, Git, Node.js, npm and npx")
         record["revision"] = run(["git", "rev-parse", "HEAD"], repo).strip()
         record["dirty"] = run(["git", "status", "--porcelain"], repo).splitlines()
         if run(["git", "status", "--porcelain", "--", *INPUTS], repo).strip():
@@ -161,7 +163,7 @@ def main():
             specs = sorted({f["spec"] for f in FEATURES.values()})
             grep = "|".join(re.escape(title) for title in FEATURES)
             run(["npm", "run", "ui:capture", "--", *specs, "--grep", grep, "--reporter=json", "--output", str(evidence / "results")], scratch)
-            record["artifacts"] = judge(json.loads((evidence / "playwright.json").read_text()), evidence)
+            record["artifacts"] = judge(json.loads((evidence / "playwright.json").read_text(encoding="utf-8")), evidence)
             record["feature_result"] = "pass"
             record["result"] = "pass"
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError, KeyboardInterrupt) as error:
