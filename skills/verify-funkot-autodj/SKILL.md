@@ -7,7 +7,7 @@ description: >-
 ---
 # Verify Funkot AutoDJ
 
-Last live-verified on Linux against engine revision `849b9f3`. The initial
+Last live-verified on Linux against engine revision `b377d10`. The initial
 fresh-session replay ran with Codex at `5b00c2f`, and unit proof challenges
 reject silent output, missing cache side effects, and a successful completion
 command that does not reclaim its WAV. Every later run needs new evidence.
