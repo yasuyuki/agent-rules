@@ -13,5 +13,7 @@ and are `not-run`: the three-tab shell and dock (`src/App.svelte`), search
 entry (`src/components/SearchEntry.svelte`), track detail panel
 (`src/components/TrackPanel.svelte`), tag editor
 (`src/components/TagEditor.svelte`), playlist management and duration display
-(`src/components/Playlists.svelte`), and play history
-(`src/components/History.svelte`).
+(`src/components/Playlists.svelte`), play history
+(`src/components/History.svelte`), Up next in the dock
+(`src/components/Dock.svelte`), and the analysis reset menu item
+(`src/components/OverflowMenu.svelte`).

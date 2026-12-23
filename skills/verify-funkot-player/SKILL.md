@@ -6,7 +6,7 @@ license: MIT
 
 # Verify Funkot Player
 
-Last live-verified on Linux against player revision `03c4104` for both
+Last live-verified on Linux against player revision `440715d` for both
 features. The initial fresh-session replay and wrong-Undo-response challenge
 ran with Codex at `666fc4b`. Each future run requires its own evidence; this
 result does not certify another revision.

@@ -10,8 +10,8 @@ player's `AGENTS.md` and `verification/README.md`. The shared editing source is
 `verification/source_switch/SKILL.md` is its byte-identical distribution.
 Update both together through their registered tasks.
 
-The product audit anchor is `4d49996e3d7c6062de0773ccf3c8c4804a818674`, with
-adopted core `a5fa36a399c9f09ecbd7638ce4f144b016d059f7`. These identify the last
+The product audit anchor is `440715daf49a0116be8ffe74a2cbb3daf125aa38`, with
+adopted core `7b4c1920884b757c1e6a72905f456e41e9be9f40`. These identify the last
 reviewed implementation, not permission to substitute that core for the current
 `funkot-core.commit`. Read every intervening covered change before advancing the
 anchor. A stale model PASS is not evidence about a changed adapter.
@@ -47,7 +47,7 @@ rename before reply, so a missing reply is not proof that the command failed.
 
 ## Run and judge
 
-From the clean player root on Linux with Python 3.12 or later and Java 21:
+From the clean player root on Linux with Python 3.12 or later and Java 25:
 
 ```sh
 python3 -B -m unittest discover -s verification -p 'test_source_switch_result.py'
