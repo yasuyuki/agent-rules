@@ -30,6 +30,12 @@ its internals. Separate existing preconditions, artifacts this work implements,
 and unconfirmed items; a test of a new CLI is a post-implementation condition.
 A pre-check entry that does not exist is never an existing smoke test.
 
+When an Issue holds the acceptance, its body is the only place for it. To add,
+change or move a condition, including one taken from a duplicate Issue, edit
+the acceptance section of the body, then say what changed and why in a
+comment. Before closing the Issue, check every condition in the body, and move
+any condition that an earlier comment added into the body first.
+
 ## Closing
 
 Cleaning up finished parts means deleting text that would mislead the next
