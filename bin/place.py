@@ -701,9 +701,14 @@ def apply(args, *, context=None, announce=True):
     files, sections = expected_writes(rules, placement, selected, exceptions, sites, workspaces, skills)
     targets = affected_targets(files, sections, selected, placement, sites, workspaces)
     preflight_targets(targets)
+    roots = {Path(workspaces[loc["anchor"]]["path"] if loc["scope"] == "workspace" else sites[loc["anchor"]]["home"])
+             for loc in selected if loc["scope"] in ("home", "workspace")}
     for target in targets:
-        if any((parent / ".rulesync-ownership.json").exists() for parent in target.parents):
-            raise PlacementError("Rulesync owns this output root; legacy projection is disabled: %s" % target)
+        for parent in target.parents:
+            if (parent / ".rulesync-ownership.json").exists():
+                raise PlacementError("Rulesync owns this output root; legacy projection is disabled: %s" % target)
+            if parent in roots:
+                break
     for dest in files:
         if dest.name == agent_rules.SKILL_MARKER and dest.parent.exists():
             if not dest.is_file() or dest.read_bytes() != marker_bytes(dest.parent.name):
@@ -1540,10 +1545,23 @@ def selfcheck(_args):
             workspace=None,
             scope=None,
         )
+        # Rulesync's marker above an output root belongs to another root.
+        marker = ".rulesync-ownership.json"
+        (root / marker).write_text("{}", encoding="utf-8")
         if apply(ns):
             raise PlacementError("selfcheck apply failed")
         if check(ns):
             raise PlacementError("selfcheck check failed after apply")
+        for owned in (home, workspace, home / ".claude"):
+            (owned / marker).write_text("{}", encoding="utf-8")
+            try:
+                apply(ns)
+            except PlacementError as exc:
+                if "Rulesync owns this output root" not in str(exc):
+                    raise
+            else:
+                raise PlacementError("selfcheck projected into a root Rulesync owns: %s" % owned.name)
+            (owned / marker).unlink()
 
         claude_skills = home / ".claude" / "skills"
         cursor_skills = home / ".cursor" / "skills"
