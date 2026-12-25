@@ -655,7 +655,7 @@ def _generate(config: dict, executable: str) -> dict[str, tuple[bytes, int]]:
 
 
 class _Ownership(dict):
-    """File ownership plus skill directory identities retained after file removal.
+    """File ownership plus skill directory paths retained after file removal.
 
     Retirement adds an optional v1 manifest field. Older adapters deliberately
     reject that field, so consumers must upgrade the single existing writer;
@@ -666,43 +666,25 @@ class _Ownership(dict):
         self.skill_directories = skill_directories or []
 
 
-def _directory_identity(path: Path) -> dict:
-    if _contains_link(path) or _is_link_or_reparse(path) or not path.is_dir():
-        raise BackendError(f"owned skill directory is not plain: {path}")
-    info = path.stat()
-    if info.st_ino <= 0 or info.st_dev < 0:
-        raise BackendError(f"owned skill directory identity is unavailable: {path}")
-    return {"path": None, "device": info.st_dev, "inode": info.st_ino,
-            "mode": stat.S_IMODE(info.st_mode) & 0o777}
-
-
 def _output_device(output: Path) -> int:
     return output.stat().st_dev
 
 
-def _same_directory(output: Path, rel: str, recorded: dict) -> bool:
-    """The recorded directory, allowing only a renumbered device of the output's own filesystem.
-
-    WSL can assign its ext4 disk another device number on each boot, so st_dev is
-    not stable across restarts. Inode and mode must still match, and a changed
-    device must be the output's current one at a path that is not a mount point,
-    so a directory from another filesystem is still refused.
-    """
+def _plain_skill_directory(output: Path, rel: str) -> dict:
+    """Verify a recorded skill directory is a plain, non-mounted directory on the output filesystem."""
     path = output / rel
-    current = _directory_identity(path)
-    if (current["inode"], current["mode"]) != (recorded["inode"], recorded["mode"]):
-        return False
-    if current["device"] == recorded["device"]:
-        return True
-    return current["device"] == _output_device(output) and not os.path.ismount(path)
+    if _contains_link(path) or _is_link_or_reparse(path) or not path.is_dir():
+        raise BackendError(f"owned skill directory is not plain: {path}")
+    if os.path.ismount(path) or path.stat().st_dev != _output_device(output):
+        raise BackendError(f"owned skill directory is mounted: {rel}")
+    return {"path": rel}
 
 
 def _validate_skill_directory_tree(output: Path, record: dict, allowed_files=()) -> None:
-    expected = {entry["path"]: entry for entry in record["directories"]}
+    expected = {entry["path"] for entry in record["directories"]}
     root = output / record["path"]
-    for rel, entry in expected.items():
-        if not _same_directory(output, rel, entry):
-            raise BackendError(f"owned skill directory identity changed: {rel}")
+    for rel in sorted(expected):
+        _plain_skill_directory(output, rel)
     actual = {record["path"]}
     for path in _walk_plain(root):
         rel = path.relative_to(output).as_posix()
@@ -710,7 +692,7 @@ def _validate_skill_directory_tree(output: Path, record: dict, allowed_files=())
             actual.add(rel)
         elif rel not in allowed_files:
             raise BackendError(f"unowned contents in owned skill: {rel}")
-    if actual != set(expected):
+    if actual != expected:
         raise BackendError(f"unowned directory in owned skill: {record['path']}")
 
 
@@ -791,17 +773,15 @@ def _skill_directory_state(output: Path, desired: dict, owned: dict, retired: li
             if proof is not None:
                 retired.append((previous[root], proof))
                 continue
-        known ={entry["path"]: entry for entry in previous.get(root, {}).get("directories", [])}
+        known = {entry["path"]: {"path": entry["path"]} for entry in previous.get(root, {}).get("directories", [])}
         directories = {root}
         for rel in files:
             parent = Path(rel).parent
             while parent.as_posix() != root:
                 directories.add(parent.as_posix())
                 parent = parent.parent
-        for rel in directories - set(known):
-            entry = _directory_identity(output / rel)
-            entry["path"] = rel
-            known[rel] = entry
+        for rel in sorted(directories - set(known)):
+            known[rel] = _plain_skill_directory(output, rel)
         record = {"path": root, "directories": [known[rel] for rel in sorted(known)]}
         _validate_skill_directory_tree(output, record, files)
         if (abandoned is not None and root.startswith(AGY_LEGACY_SKILLS)
@@ -835,6 +815,7 @@ def _read_manifest(output: Path, config: dict) -> dict[str, dict] | None:
         directory_records = value.get("skill_directories", [])
         if not isinstance(directory_records, list):
             raise ValueError("invalid skill directories")
+        normalized_directories = []
         roots = set()
         for record in directory_records:
             if not isinstance(record, dict) or set(record) != {"path", "directories"} or not isinstance(record["directories"], list):
@@ -846,17 +827,18 @@ def _read_manifest(output: Path, config: dict) -> dict[str, dict] | None:
             roots.add(root)
             seen = set()
             for entry in record["directories"]:
-                if not isinstance(entry, dict) or set(entry) != {"path", "device", "inode", "mode"}:
+                if not isinstance(entry, dict) or set(entry) not in ({"path"}, {"path", "device", "inode", "mode"}):
                     raise ValueError("invalid owned skill directory")
                 rel = _plain_relative(entry["path"], config, owned=True)
-                if rel in seen or not (rel == root or rel.startswith(root + "/")) or any(type(entry[key]) is not int for key in ("device", "inode", "mode")) or entry["device"] < 0 or entry["inode"] <= 0 or not 0 <= entry["mode"] <= 0o777:
+                if rel in seen or not (rel == root or rel.startswith(root + "/")):
                     raise ValueError("invalid owned skill directory")
                 seen.add(rel)
             if root not in seen or any(Path(rel).parent.as_posix() not in seen for rel in seen if rel != root):
                 raise ValueError("invalid owned skill directory ancestry")
+            normalized_directories.append({"path": root, "directories": [{"path": rel} for rel in sorted(seen)]})
         if any(root.startswith(other + "/") for root in roots for other in roots if root != other):
             raise ValueError("overlapping skill directory roots")
-        return _Ownership(files, directory_records)
+        return _Ownership(files, normalized_directories)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         raise BackendError(f"invalid ownership manifest {manifest}: {exc}") from exc
 
@@ -1272,6 +1254,130 @@ def check(config_path: str | Path, rulesync: str | None = None) -> bool:
     if abandoned:
         return False
     return all(_actual(output / rel) == (_digest(data), mode) for rel, (data, mode) in desired.items())
+
+
+def _rebaseline_locked(output: Path, config: dict, desired: dict[str, tuple[bytes, int]], dry_run: bool) -> dict:
+    _recover(output, config, readonly=dry_run)
+    existing = _read_manifest(output, config)
+    existing_files = dict(existing) if existing is not None else {}
+    synthetic_files: dict[str, dict] = {}
+    adopted: list[str] = []
+    recreated: list[str] = []
+    updated: list[str] = []
+    deleted: list[str] = []
+    pruned_missing: list[str] = []
+    conflicts: list[str] = []
+
+    for rel in sorted(set(desired) | set(existing_files)):
+        path = output / rel
+        if _contains_link(path) or _is_link_or_reparse(path):
+            raise BackendError(f"symlink or junction is not allowed: {path}")
+        cursor = path.parent
+        while cursor != output and output in cursor.parents:
+            if cursor.exists() and not cursor.is_dir():
+                conflicts.append(cursor.relative_to(output).as_posix())
+                break
+            cursor = cursor.parent
+        if not path.exists():
+            if rel in desired:
+                recreated.append(rel)
+            else:
+                pruned_missing.append(rel)
+            continue
+        if not path.is_file():
+            conflicts.append(rel)
+            continue
+        actual_digest, actual_raw_mode = _actual(path)
+        actual_norm_mode = _output_mode(path.stat().st_mode)
+        in_existing = rel in existing_files
+        matches_existing = (
+            in_existing
+            and (actual_digest, actual_raw_mode) == (existing_files[rel]["sha256"], existing_files[rel]["mode"])
+        )
+        in_desired = rel in desired
+        desired_tuple = (_digest(desired[rel][0]), desired[rel][1]) if in_desired else None
+        matches_desired_norm = in_desired and (actual_digest, actual_norm_mode) == desired_tuple
+        if matches_existing:
+            synthetic_files[rel] = existing_files[rel]
+            if not in_desired:
+                deleted.append(rel)
+            elif (actual_digest, actual_raw_mode) != desired_tuple:
+                updated.append(rel)
+        elif matches_desired_norm:
+            synthetic_files[rel] = {"sha256": actual_digest, "mode": actual_raw_mode}
+            adopted.append(rel)
+        else:
+            conflicts.append(rel)
+
+    for skill in sorted(_skill_roots(desired)):
+        directory = output / skill
+        if _contains_link(directory) or _is_link_or_reparse(directory):
+            raise BackendError(f"symlink or junction is not allowed: {directory}")
+        if not directory.exists():
+            continue
+        if not directory.is_dir():
+            conflicts.append(skill)
+            continue
+        for item in _walk_plain(directory):
+            if item.is_file():
+                rel = item.relative_to(output).as_posix()
+                if rel not in desired and rel not in existing_files:
+                    conflicts.append(rel)
+
+    if conflicts:
+        raise BackendError(f"rebaseline conflicts (refusing without changes): {', '.join(sorted(set(conflicts)))}")
+
+    if ("grokcli" in config["targets"] and not config["global"]
+            and "AGENTS.md" in desired and (output / "CLAUDE.md").exists()
+            and not ("CLAUDE.md" in synthetic_files and "CLAUDE.md" not in desired)):
+        raise BackendError("Grok discovers existing CLAUDE.md; refusing to change AGENTS.md")
+
+    synthetic_skill_directories = []
+    for record in getattr(existing, "skill_directories", []) if existing is not None else []:
+        root = record["path"]
+        root_path = output / root
+        if _contains_link(root_path) or _is_link_or_reparse(root_path):
+            raise BackendError(f"symlink or junction is not allowed: {root_path}")
+        if not root_path.exists():
+            continue
+        _plain_skill_directory(output, root)
+        surviving = []
+        for entry in record["directories"]:
+            rel = entry["path"]
+            dir_path = output / rel
+            if _contains_link(dir_path) or _is_link_or_reparse(dir_path):
+                raise BackendError(f"symlink or junction is not allowed: {dir_path}")
+            if dir_path.exists():
+                surviving.append(_plain_skill_directory(output, rel))
+        synthetic_skill_directories.append({"path": root, "directories": sorted(surviving, key=lambda e: e["path"])})
+
+    synthetic_owned = _Ownership(synthetic_files, synthetic_skill_directories)
+    _, _, _, _, _, manifest_needs = _plan(output, desired, synthetic_owned)
+    if not dry_run:
+        _apply_reconcile(output, desired, synthetic_owned)
+    return {
+        "adopted": sorted(adopted),
+        "recreated": sorted(recreated),
+        "updated": sorted(updated),
+        "deleted": sorted(deleted),
+        "pruned_missing": sorted(pruned_missing),
+        "manifest": manifest_needs,
+    }
+
+
+def rebaseline(config_path: str | Path, rulesync: str | None = None, dry_run: bool = False) -> dict:
+    config = _load_config(config_path)
+    executable = _resolve_executable(config, rulesync)
+    desired = _generate(config, executable)
+    _protect_sources(config, desired)
+    output = config["_output"]
+    if dry_run:
+        _assert_plain_output(output)
+        if output.exists() and not output.is_dir():
+            raise BackendError(f"output root is not a directory: {output}")
+        return _rebaseline_locked(output, config, desired, dry_run=True)
+    with _output_lock(output):
+        return _rebaseline_locked(output, config, desired, dry_run=False)
 
 
 def preview(config_path: str | Path, rulesync: str | None = None) -> dict:

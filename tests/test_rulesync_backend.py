@@ -900,16 +900,12 @@ m._apply_reconcile(out, desired, m._read_manifest(out, config))
     def test_absent_retirement_preserves_present_records_and_refuses_foreign_tree(self):
         out, root, manifest = self.absent_retired_skill_fixture()
         record = json.loads(manifest.read_text())["skill_directories"][0]
+        self.assertEqual([set(entry) for entry in record["directories"]], [{"path"}, {"path"}])
         root.mkdir()
-        recorded_inode = next(entry["inode"] for entry in record["directories"] if entry["path"] == record["path"])
-        if root.stat().st_ino == recorded_inode:
-            root.rename(root.with_name("held-replacement"))
-            root.mkdir()
-        self.assertNotEqual(root.stat().st_ino, recorded_inode)
         (root / "agents").mkdir()
         before = manifest.read_bytes()
-        with self.assertRaisesRegex(backend.BackendError, "identity changed"):
-            self.apply()
+        # Path-only skill_directories accepts an empty recreated plain directory tree with a new inode.
+        self.assertFalse(self.apply())
         self.assertEqual(manifest.read_bytes(), before)
         shutil.rmtree(root)
         self.assertTrue(self.apply())
@@ -1164,25 +1160,33 @@ m._apply_reconcile(out, retained, owned)
             self.assertEqual((out / rel).stat().st_mode & 0o777, mode)
         self.assertFalse((out / backend.JOURNAL).exists())
 
-    def test_retired_skill_identity_replacement_and_bad_manifest_refused(self):
+    def test_retired_skill_path_only_recreation_and_bad_manifest_refused(self):
         out, root, desired, owned, retained = self.removed_skill_fixture()
         backend._apply_reconcile(out, retained, owned)
         config = backend._load_config(self.config)
+        value = json.loads((out / backend.MANIFEST).read_text())
+        for entry in value["skill_directories"][0]["directories"]:
+            self.assertEqual(set(entry), {"path"})
         state = backend._read_manifest(out, config)
+        # Missing recorded subdirectory is still refused.
         moved = root.with_name("original")
         root.rename(moved)
         root.mkdir()
-        with self.assertRaisesRegex(backend.BackendError, "identity changed"):
+        with self.assertRaisesRegex(backend.BackendError, "owned skill directory is not plain"):
             backend._validate_reconcile(out, desired, state, config)
-        root.rmdir()
+        # Recreating the full empty plain directory tree (new inode) passes and allows re-add.
+        (root / "references").mkdir()
+        backend._validate_reconcile(out, desired, state, config)
+        shutil.rmtree(root)
         moved.rename(root)
-        value = json.loads((out / backend.MANIFEST).read_text())
-        for rel, inode in ((".agents/skills", 42), ("../escape", 42),
-                           (".agents/skills/category/demo", 0),
-                           (".agents/skills/category/demo", True)):
+        # Invalid paths and unexpected keys are still refused.
+        for replacement in (
+                {"path": ".agents/skills"},
+                {"path": "../escape"},
+                {"path": ".agents/skills/category/demo", "extra": 1},
+                {"path": ".agents/skills/category/demo", "inode": 42}):
             changed = json.loads(json.dumps(value))
-            changed["skill_directories"][0]["directories"][0]["path"] = rel
-            changed["skill_directories"][0]["directories"][0]["inode"] = inode
+            changed["skill_directories"][0]["directories"][0] = replacement
             (out / backend.MANIFEST).write_text(json.dumps(changed))
             with self.assertRaisesRegex(backend.BackendError, "invalid ownership manifest"):
                 backend._read_manifest(out, config)
@@ -1508,46 +1512,47 @@ m._apply_reconcile(out, retained, owned)
         self.assertFalse(other.exists())
         self.assertFalse((out / backend.JOURNAL).exists())
 
-    def renumbered_fixture(self):
+    def legacy_skill_dir_manifest_fixture(self):
         out, root, desired, owned, retained = self.removed_skill_fixture()
         backend._apply_reconcile(out, retained, owned)
         manifest = out / backend.MANIFEST
         value = json.loads(manifest.read_text())
         device = root.stat().st_dev
+        inode = root.stat().st_ino
         for record in value["skill_directories"]:
             for entry in record["directories"]:
-                self.assertEqual(entry["device"], device)
-                entry["device"] = device + 1
+                entry.update({"device": device + 1, "inode": inode + 99, "mode": 0o700})
         manifest.write_bytes((json.dumps(value, sort_keys=True, indent=2) + "\n").encode())
         config = backend._load_config(self.config)
         return out, root, desired, retained, manifest, config
 
-    def test_renumbered_device_of_output_filesystem_keeps_ownership(self):
-        out, root, desired, retained, manifest, config = self.renumbered_fixture()
-        before = manifest.read_bytes()
-        state = backend._read_manifest(out, config)
-        backend._validate_reconcile(out, retained, state, config)
-        self.assertFalse(backend._apply_reconcile(out, retained, state))
-        self.assertEqual(manifest.read_bytes(), before)
+    def test_legacy_skill_directories_pass_check_and_upgrade_to_path_only_on_apply(self):
+        out, root, desired, retained, manifest, config = self.legacy_skill_dir_manifest_fixture()
+        data = json.loads(self.config.read_text())
+        data["output_root"] = str(out)
+        self.config.write_text(json.dumps(data))
+        with patch.object(backend, "_generate", return_value=retained):
+            self.assertTrue(backend.check(self.config, str(RULESYNC)))
+            self.assertTrue(self.apply())
+            upgraded = json.loads(manifest.read_text())
+            for record in upgraded["skill_directories"]:
+                for entry in record["directories"]:
+                    self.assertEqual(set(entry), {"path"})
+            self.assertTrue(backend.check(self.config, str(RULESYNC)))
+            self.assertFalse(self.apply())
         state = backend._validate_reconcile(out, desired, backend._read_manifest(out, config), config)
         self.assertTrue(backend._apply_reconcile(out, desired, state))
         self.assertEqual((root / "SKILL.md").read_bytes(), b"skill")
 
-    def test_device_change_off_the_output_filesystem_is_refused(self):
-        out, root, desired, retained, manifest, config = self.renumbered_fixture()
+    def test_mounted_or_cross_device_skill_directory_is_refused(self):
+        out, root, desired, retained, manifest, config = self.legacy_skill_dir_manifest_fixture()
         state = backend._read_manifest(out, config)
         with patch.object(backend, "_output_device", return_value=root.stat().st_dev + 2):
-            with self.assertRaisesRegex(backend.BackendError, "identity changed"):
+            with self.assertRaisesRegex(backend.BackendError, "owned skill directory is mounted"):
                 backend._validate_reconcile(out, retained, state, config)
         with patch.object(backend.os.path, "ismount", return_value=True):
-            with self.assertRaisesRegex(backend.BackendError, "identity changed"):
+            with self.assertRaisesRegex(backend.BackendError, "owned skill directory is mounted"):
                 backend._validate_reconcile(out, retained, state, config)
-
-    def test_device_and_inode_change_is_refused(self):
-        out, root, desired, retained, manifest, config = self.renumbered_fixture()
-        self.renumber(out, delta=0, inode_delta=1)
-        with self.assertRaisesRegex(backend.BackendError, "identity changed"):
-            backend._validate_reconcile(out, retained, backend._read_manifest(out, config), config)
 
     def legacy_agy_fixture(self):
         data = json.loads(self.config.read_text())
@@ -1569,18 +1574,20 @@ m._apply_reconcile(out, retained, owned)
         self.assertTrue((root / "references").is_dir())
         return out, root, current, config
 
-    def renumber(self, out, delta=1, inode_delta=0):
+    def add_legacy_identities(self, out, device_delta=1, inode_delta=5):
         manifest = out / backend.MANIFEST
         value = json.loads(manifest.read_text())
         for record in value["skill_directories"]:
             for entry in record["directories"]:
-                entry["device"] += delta
-                entry["inode"] += inode_delta
+                info = (out / entry["path"]).stat()
+                entry["device"] = info.st_dev + device_delta
+                entry["inode"] = info.st_ino + inode_delta
+                entry["mode"] = stat.S_IMODE(info.st_mode) & 0o777
         manifest.write_bytes(json.dumps(value, sort_keys=True, indent=2).encode() + b"\n")
 
     def test_apply_removes_abandoned_legacy_agy_tree(self):
         out, root, current, config = self.legacy_agy_fixture()
-        self.renumber(out)  # the operator case: recorded before a WSL restart renumbered the disk
+        self.add_legacy_identities(out)  # legacy manifest from before migration / WSL restart
         state = backend._validate_reconcile(out, current, backend._read_manifest(out, config), config)
         abandoned = []
         backend._skill_directory_state(out, current, state, abandoned=abandoned)
@@ -1607,6 +1614,179 @@ m._apply_reconcile(out, retained, owned)
             backend._apply_reconcile(out, current, state)
         self.assertEqual(foreign.read_text(), "mine")
         self.assertEqual((out / backend.MANIFEST).read_bytes(), manifest)
+
+    def test_rebaseline_missing_manifest_adopts_recreates_and_dry_run_is_readonly(self):
+        self.assertTrue(self.apply())
+        out = self.root / "out"
+        manifest = out / backend.MANIFEST
+        manifest.unlink()
+        (out / backend.LOCK).unlink()
+        (out / ".claude/rules/a.md").unlink()
+        agents = out / "AGENTS.md"
+        agents_mtime = agents.stat().st_mtime_ns
+
+        before = self.snapshot()
+        dry = backend.rebaseline(self.config, str(RULESYNC), dry_run=True)
+        self.assertEqual(before, self.snapshot())
+        self.assertFalse(manifest.exists())
+        self.assertFalse((out / backend.LOCK).exists())
+        self.assertEqual(dry["recreated"], [".claude/rules/a.md"])
+        self.assertIn("AGENTS.md", dry["adopted"])
+        self.assertEqual(dry["updated"], [])
+        self.assertEqual(dry["deleted"], [])
+        self.assertEqual(dry["pruned_missing"], [])
+        self.assertTrue(dry["manifest"])
+
+        applied = backend.rebaseline(self.config, str(RULESYNC), dry_run=False)
+        self.assertEqual(applied, dry)
+        self.assertEqual(agents.stat().st_mtime_ns, agents_mtime)
+        self.assertTrue((out / ".claude/rules/a.md").is_file())
+        self.assertTrue(manifest.is_file())
+        self.assertTrue(backend.check(self.config, str(RULESYNC)))
+        self.assertFalse(self.apply())
+        self.assertEqual(
+            backend.rebaseline(self.config, str(RULESYNC)),
+            {"adopted": [], "recreated": [], "updated": [], "deleted": [], "pruned_missing": [], "manifest": False},
+        )
+
+    def test_rebaseline_updates_deletes_prunes_and_normalizes_skill_directories(self):
+        self.skill("keep-retired", "Keep retired")
+        self.skill("drop-retired", "Drop retired")
+        self.skill("stale-skill", "Stale skill")
+        self.assertTrue(self.apply())
+        out = self.root / "out"
+        manifest = out / backend.MANIFEST
+
+        # Retire keep-retired and drop-retired so both enter skill_directories.
+        shutil.rmtree(self.src / "skills/keep-retired")
+        shutil.rmtree(self.src / "skills/drop-retired")
+        self.assertTrue(self.apply())
+        # Inject legacy device/inode/mode fields to verify normalization.
+        self.add_legacy_identities(out, device_delta=2, inode_delta=7)
+        # Remove drop-retired directories from disk (absent -> dropped on rebaseline).
+        for prefix in (".agents", ".claude", ".grok"):
+            shutil.rmtree(out / prefix / "skills/drop-retired")
+
+        # Update rule a, remove stale-skill from source (leaving some files on disk and deleting others),
+        # and delete one desired file that is still listed in the existing manifest.
+        self.rule("a", "Rebased")
+        shutil.rmtree(self.src / "skills/stale-skill")
+        (out / ".agents/skills/stale-skill/reference.md").unlink()
+        (out / ".claude/skills/demo/reference.md").unlink()
+
+        before = self.snapshot()
+        dry = backend.rebaseline(self.config, str(RULESYNC), dry_run=True)
+        self.assertEqual(before, self.snapshot())
+        self.assertEqual(dry["recreated"], [".claude/skills/demo/reference.md"])
+        self.assertEqual(dry["pruned_missing"], [".agents/skills/stale-skill/reference.md"])
+        self.assertEqual(dry["updated"], [".claude/rules/a.md", ".grok/rules/a.md", "AGENTS.md"])
+        self.assertIn(".agents/skills/stale-skill/SKILL.md", dry["deleted"])
+        self.assertNotIn(".agents/skills/stale-skill/reference.md", dry["deleted"])
+        self.assertTrue(dry["manifest"])
+
+        applied = backend.rebaseline(self.config, str(RULESYNC), dry_run=False)
+        self.assertEqual(applied, dry)
+        self.assertIn("Rebased", (out / "AGENTS.md").read_text())
+        self.assertTrue((out / ".claude/skills/demo/reference.md").is_file())
+        self.assertFalse((out / ".agents/skills/stale-skill/SKILL.md").exists())
+        saved = json.loads(manifest.read_text())
+        recorded_roots = {record["path"] for record in saved["skill_directories"]}
+        self.assertTrue({".agents/skills/keep-retired", ".claude/skills/keep-retired", ".grok/skills/keep-retired"} <= recorded_roots)
+        self.assertFalse(any("drop-retired" in root for root in recorded_roots))
+        for record in saved["skill_directories"]:
+            for entry in record["directories"]:
+                self.assertEqual(set(entry), {"path"})
+        self.assertTrue(backend.check(self.config, str(RULESYNC)))
+        self.assertFalse(self.apply())
+
+    def test_rebaseline_refuses_conflicts_links_and_unowned_skill_files_without_mutation(self):
+        self.assertTrue(self.apply())
+        out = self.root / "out"
+        manifest = out / backend.MANIFEST
+        agents = out / "AGENTS.md"
+        original_agents = agents.read_bytes()
+
+        # 1. Externally edited file matching neither desired nor existing.
+        agents.write_text("user handwritten edit\n")
+        before = self.snapshot()
+        for dry_run in (True, False):
+            with self.subTest(case="edited-file", dry_run=dry_run):
+                with self.assertRaisesRegex(backend.BackendError, "AGENTS.md"):
+                    backend.rebaseline(self.config, str(RULESYNC), dry_run=dry_run)
+                self.assertEqual(before, self.snapshot())
+        agents.write_bytes(original_agents)
+
+        # 2. Extra unowned file inside a desired skill directory.
+        extra = out / ".agents/skills/demo/extra.txt"
+        extra.write_text("mine\n")
+        before = self.snapshot()
+        for dry_run in (True, False):
+            with self.subTest(case="unowned-skill-file", dry_run=dry_run):
+                with self.assertRaisesRegex(backend.BackendError, r"\.agents/skills/demo/extra\.txt"):
+                    backend.rebaseline(self.config, str(RULESYNC), dry_run=dry_run)
+                self.assertEqual(before, self.snapshot())
+        extra.unlink()
+
+        # 3. Missing manifest + conflicting bytes on disk.
+        saved_manifest = manifest.read_bytes()
+        manifest.unlink()
+        agents.write_text("diverged without manifest\n")
+        before = self.snapshot()
+        for dry_run in (True, False):
+            with self.subTest(case="missing-manifest-conflict", dry_run=dry_run):
+                with self.assertRaisesRegex(backend.BackendError, "AGENTS.md"):
+                    backend.rebaseline(self.config, str(RULESYNC), dry_run=dry_run)
+                self.assertEqual(before, self.snapshot())
+        agents.write_bytes(original_agents)
+        manifest.write_bytes(saved_manifest)
+
+        # 4. Symlink or junction inside a desired skill directory.
+        target = self.root / "link-target"
+        target.mkdir()
+        link = out / ".agents/skills/demo/linked"
+        if os.name == "nt":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+        else:
+            link.symlink_to(target, target_is_directory=True)
+        for dry_run in (True, False):
+            with self.subTest(case="skill-link", dry_run=dry_run):
+                with self.assertRaisesRegex(backend.BackendError, "symlink or junction"):
+                    backend.rebaseline(self.config, str(RULESYNC), dry_run=dry_run)
+        os.rmdir(link) if os.name == "nt" else link.unlink()
+
+        # 5. Pending transaction journal: dry_run refuses; live rebaseline recovers cleanly.
+        mode = agents.stat().st_mode & 0o777
+        (out / backend.JOURNAL).write_bytes(
+            backend._journal_bytes({agents: (original_agents, mode)}, {agents: (b"after", mode)}, out, [])
+        )
+        agents.write_bytes(b"after")
+        before = self.snapshot()
+        with self.assertRaisesRegex(backend.BackendError, "pending Rulesync transaction"):
+            backend.rebaseline(self.config, str(RULESYNC), dry_run=True)
+        self.assertEqual(before, self.snapshot())
+        result = backend.rebaseline(self.config, str(RULESYNC), dry_run=False)
+        self.assertFalse((out / backend.JOURNAL).exists())
+        self.assertEqual(agents.read_bytes(), original_agents)
+        self.assertEqual(result, {"adopted": [], "recreated": [], "updated": [], "deleted": [], "pruned_missing": [], "manifest": False})
+        self.assertTrue(backend.check(self.config, str(RULESYNC)))
+
+    @unittest.skipIf(os.name == "nt", "POSIX mode bits")
+    def test_rebaseline_adopts_group_writable_mode_and_refuses_exec_mismatch(self):
+        self.assertTrue(self.apply())
+        out = self.root / "out"
+        (out / backend.MANIFEST).unlink()
+        agents = out / "AGENTS.md"
+        agents.chmod(0o664)
+        result = backend.rebaseline(self.config, str(RULESYNC))
+        self.assertIn("AGENTS.md", result["adopted"])
+        self.assertEqual(agents.stat().st_mode & 0o777, 0o644)
+        self.assertTrue(backend.check(self.config, str(RULESYNC)))
+
+        (out / backend.MANIFEST).unlink()
+        agents.chmod(0o755)
+        with self.assertRaisesRegex(backend.BackendError, "AGENTS.md"):
+            backend.rebaseline(self.config, str(RULESYNC))
+        self.assertEqual(agents.stat().st_mode & 0o777, 0o755)
 
 
 def launches(kind):

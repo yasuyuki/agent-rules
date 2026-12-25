@@ -136,7 +136,7 @@ It assumes:
   `_validate_reconcile` and the write it permits can still be overwritten.
 - `os.replace`, `unlink`, `mkdir` and `rmdir` are atomic.
 
-It does not cover `check`, `preview`, `handover`, the skill directory identity
-records and retirement, abandoned agy trees, links and junctions, file modes,
-Grok's `CLAUDE.md` refusal, temporary files left at the output root (they block
-nothing), fsync durability after power loss, or Rulesync generation.
+It does not cover `check`, `preview`, `handover`, `rebaseline`, the skill
+directory records and retirement, abandoned agy trees, links and junctions,
+file modes, Grok's `CLAUDE.md` refusal, temporary files left at the output root
+(they block nothing), fsync durability after power loss, or Rulesync generation.

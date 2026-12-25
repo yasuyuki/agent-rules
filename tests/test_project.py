@@ -222,6 +222,76 @@ process.stdout.write(JSON.stringify(process.argv.slice(2).map(p => matter(readFi
             result = subprocess.run([sys.executable,'-c',script], cwd=root,env=env,capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
 
+    def test_rebaseline_cli_dry_run_and_apply(self):
+        rulesync = os.environ.get('RULESYNC_EXECUTABLE')
+        self.assertTrue(rulesync and Path(rulesync).is_file(), 'fixed Rulesync executable required')
+        entry = Path(sys.executable).parent / ('agent-rules.exe' if os.name == 'nt' else 'agent-rules')
+        self.assertTrue(entry.is_file(), 'test requires the installed wheel entry')
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / 'inputs/rules'
+            source.mkdir(parents=True)
+            (source / 'policy.md').write_text(
+                '---\nroot: false\ntargets: [codexcli, claudecode]\n---\nRebaseline policy.\n',
+                encoding='utf-8',
+            )
+            config = root / 'placement.json'
+            config.write_text(json.dumps(dict(
+                version=1, input_roots=['inputs'], targets=['codexcli', 'claudecode'],
+                features=['rules'], output_root='project', **{'global': False}
+            )), encoding='utf-8')
+            env = os.environ.copy()
+            env.pop('PYTHONPATH', None)
+
+            def run(*args):
+                return subprocess.run(
+                    [str(entry), *args, '--config', str(config), '--rulesync', rulesync],
+                    cwd=root, env=env, text=True, capture_output=True,
+                )
+
+            self.assertEqual(run('apply').returncode, 0)
+            project = root / 'project'
+            manifest = project / '.rulesync-ownership.json'
+            manifest.unlink()
+            (project / '.rulesync-transaction.lock').unlink()
+            (project / '.claude/rules/policy.md').unlink()
+            agents = project / 'AGENTS.md'
+            agents_mtime = agents.stat().st_mtime_ns
+
+            dry = run('rebaseline', '--dry-run')
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            dry_summary = json.loads(dry.stdout)
+            self.assertEqual(
+                dry_summary,
+                {
+                    'adopted': ['AGENTS.md'],
+                    'recreated': ['.claude/rules/policy.md'],
+                    'updated': [],
+                    'deleted': [],
+                    'pruned_missing': [],
+                    'manifest': True,
+                },
+            )
+            self.assertFalse(manifest.exists())
+            self.assertFalse((project / '.claude/rules/policy.md').exists())
+
+            applied = run('rebaseline')
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertEqual(json.loads(applied.stdout), dry_summary)
+            self.assertEqual(agents.stat().st_mtime_ns, agents_mtime)
+            self.assertTrue((project / '.claude/rules/policy.md').is_file())
+            self.assertEqual(run('check').returncode, 0)
+            noop = run('apply')
+            self.assertEqual(noop.returncode, 0)
+            self.assertEqual(json.loads(noop.stdout), False)
+
+            agents.write_text('user edit\n', encoding='utf-8')
+            conflict = run('rebaseline', '--dry-run')
+            self.assertEqual((conflict.returncode, conflict.stdout), (1, ''))
+            self.assertTrue(conflict.stderr.startswith('FAIL: '), conflict.stderr)
+            self.assertIn('AGENTS.md', conflict.stderr)
+            self.assertEqual(agents.read_text(encoding='utf-8'), 'user edit\n')
+
 
 if __name__ == '__main__':
     unittest.main()

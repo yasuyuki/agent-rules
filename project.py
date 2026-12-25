@@ -12,19 +12,27 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", action="version", version=version("agent-rules"))
     sub = parser.add_subparsers(dest="command", required=True)
-    for command in ("apply", "check", "preview", "handover"):
-        entry = sub.add_parser(command, help="list apply's pending changes without writing"
-                               if command == "preview" else None)
+    for command in ("apply", "check", "preview", "handover", "rebaseline"):
+        help_text = {
+            "preview": "list apply's pending changes without writing",
+            "rebaseline": "reconcile ownership manifest and outputs after migration without clobbering edits",
+        }.get(command)
+        entry = sub.add_parser(command, help=help_text)
         entry.add_argument("--config", required=True, type=Path,
                            help="explicit Rulesync placement configuration")
         entry.add_argument("--rulesync", help="installed Rulesync 16.39.1 executable")
         if command == "handover":
             entry.add_argument("--plan", required=True, type=Path,
                                help="explicit reviewed legacy before-state plan")
+        if command == "rebaseline":
+            entry.add_argument("--dry-run", action="store_true",
+                               help="classify and validate without locking or writing")
     args = parser.parse_args(argv)
     try:
         if args.command == "handover":
             result = backend.handover(args.config, args.plan, rulesync=args.rulesync)
+        elif args.command == "rebaseline":
+            result = backend.rebaseline(args.config, rulesync=args.rulesync, dry_run=args.dry_run)
         else:
             result = getattr(backend, args.command)(args.config, rulesync=args.rulesync)
         print(json.dumps(result, ensure_ascii=False))

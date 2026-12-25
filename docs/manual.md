@@ -123,16 +123,16 @@ The adapter owns only paths recorded by its successful apply. Unknown files,
 unknown same-name skill directories and symlinks/junctions are conflicts.
 Changes made directly to owned outputs are preserved by refusing replacement;
 move an intentional handwritten edit into its source before applying again.
-When owned skill files are removed, the manifest retains identities of their
-now-empty directories in the optional `skill_directories` field. The adapter
-leaves directories and their ACLs in place. Re-adding the skill requires the
-same plain directory tree; foreign contents, replacement directories and links
-are refused. Partial support-file removals retain the same provenance. Directory
-identities unavailable on a filesystem block reuse rather than weakening the
-unowned-directory check. An identity is the device, inode and mode. A device
-number alone may change when the directory is on the output root's current
-filesystem and is not a mount point, because WSL can renumber its disk on each
-boot. A changed inode or mode, or another filesystem, is still refused.
+When owned skill files are removed, the manifest retains the paths of their
+now-empty directories in the optional `skill_directories` field (path-only
+entries, with no device, inode or mode persisted). The adapter leaves
+directories and their ACLs in place. Re-adding the skill requires the recorded
+plain directory tree on the output root's filesystem; foreign contents, extra
+subdirectories, links/junctions and mount points are refused. Partial
+support-file removals retain the same paths. Legacy manifests that recorded
+`device`, `inode` and `mode` entries are accepted on read (ignoring those
+fields) so migrated trees pass `check` and upgrade to path-only entries on the
+next `apply`.
 
 The pre-1.3 agy skill root `.gemini/antigravity-cli/skills/` is never written
 again, so its owned trees have no re-add to protect. Apply drops their records
@@ -174,6 +174,37 @@ To stop generating for one target, remove it from `targets` and run `preview`,
 `apply` and `check`. Apply deletes the unedited files the previous applies
 recorded for that target and keeps output still generated for the remaining
 targets, such as a shared `AGENTS.md`.
+
+### Post-migration rebaseline
+
+After copying or migrating an output tree across hosts or filesystems—or when
+the ownership manifest or some desired outputs are missing—use `rebaseline` to
+reconcile the output root and manifest from committed sources without clobbering
+handwritten edits:
+
+```console
+agent-rules rebaseline --config rulesync-placement.json --dry-run
+agent-rules rebaseline --config rulesync-placement.json
+```
+
+`rebaseline` classifies every path in the generated desired outputs and any
+existing manifest while refusing symlinks and junctions:
+
+- Existing files matching desired bytes and normalized mode are adopted into
+  ownership without rewriting.
+- Missing desired files (even if listed in the existing manifest) are recreated.
+- Unchanged files matching the existing manifest are updated or deleted as in
+  `apply`; missing stale manifest entries are pruned cleanly.
+- Surviving `skill_directories` entries are normalized to path-only and absent
+  ones are dropped.
+- Any file on disk that matches neither the desired output nor the existing
+  manifest, or any extra unowned file inside a desired skill directory, fails
+  with exit code 1 and names the conflicting paths with zero mutation.
+
+`--dry-run` prints the JSON classification (`adopted`, `recreated`, `updated`,
+`deleted`, `pruned_missing`, `manifest`) without locking or writing. Without
+`--dry-run`, `rebaseline` applies the reconciled state through the same
+journaled rollback transaction as `apply`.
 
 ### One-time handwritten-output handover
 
