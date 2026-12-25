@@ -16,7 +16,7 @@ Advance it only after reading every intervening change to covered code and
 confirming that the verifier still describes the new source. A pass against
 stale caller assumptions is not a product proof.
 
-Every change to covered code from the anchor through `ec270b0` has been read.
+Every change to covered code from the anchor through `424c5d3` has been read.
 The anchor stays because two parts of `Engine::new_forward_only`, which the
 player uses for normal playback, are outside the navigation and first-live models:
 
@@ -288,8 +288,8 @@ solo starts. Compare it with `maybe_start_or_update_transition`,
 every writer of `awaiting_next_at_outro`, `outro_anchor` and the phase fields.
 `PreparationSlots.tla` models permits. Compare it with `push_history`,
 `release_outgoing_slot`, `arm_third_permit_if_needed`, `abort_active_transition`,
-`push_front_next`, `execute_jump`, `commit_future_update`, the surplus branch of
-`drain_loader` and every caller of `release_permit`.
+`push_front_next`, `take_next`, `execute_jump`, `commit_future_update`, the
+`Ready` branch of `drain_loader` and every caller of `release_permit`.
 
 `KNOWN_FINDINGS` in the runner lists the rules that the product breaks today.
 An expected counterexample there is an open bug, not a pass. When a fix lands,
