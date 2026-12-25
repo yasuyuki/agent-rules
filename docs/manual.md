@@ -9,7 +9,7 @@ use the installed executable path from the README when it is not on PATH.
 
 ## Project rules and skills
 
-Use Python 3.14 and the pinned Rulesync 16.39.1 executable installed by
+Use Python 3.14 and the pinned Rulesync 54.0.0 executable installed by
 `npm ci --ignore-scripts` from this checkout. `npm run bundle` then writes
 `rulesync-bundle/rulesync.mjs`, which starts generation faster. The adapter runs
 it only when its digest matches and runs the npm entry when it is absent; a
@@ -83,7 +83,7 @@ not change apply, check or preview. Output written by an adapter before this
 rule with group or other write shows once as `update`.
 
 Pass `--rulesync` to select an installed executable outside PATH. It must report
-16.39.1; applying never downloads software. For user scope, use a separate config
+54.0.0; applying never downloads software. For user scope, use a separate config
 with `global: true` and an explicit disposable HOME as `output_root` during
 verification. Do not repeat the same policy in both user and project inputs.
 Only rules and skills are managed; permissions, hooks, MCP and ignores are not.

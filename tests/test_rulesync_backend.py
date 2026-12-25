@@ -18,7 +18,7 @@ backend = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(backend)
 RULESYNC = Path(os.environ.get("RULESYNC_EXECUTABLE", ROOT / "node_modules" / ".bin" / ("rulesync.cmd" if os.name == "nt" else "rulesync")))
 if not RULESYNC.is_file():
-    raise RuntimeError("Rulesync 16.39.1 is required; run npm ci or set RULESYNC_EXECUTABLE")
+    raise RuntimeError("Rulesync 54.0.0 is required; run npm ci or set RULESYNC_EXECUTABLE")
 
 
 class RulesyncBackendTest(unittest.TestCase):
@@ -58,8 +58,8 @@ class RulesyncBackendTest(unittest.TestCase):
     def frontmatter(self, path):
         script = """const {createRequire} = require('node:module');
 const {readFileSync, realpathSync} = require('node:fs');
-const matter = createRequire(realpathSync(process.argv[1]))('gray-matter');
-process.stdout.write(JSON.stringify(matter(readFileSync(process.argv[2], 'utf8')).data));"""
+const {load} = createRequire(realpathSync(process.argv[1]))('js-yaml-v4');
+process.stdout.write(JSON.stringify(load(readFileSync(process.argv[2], 'utf8').split(/^---$/m)[1])));"""
         result = subprocess.run([shutil.which("node") or "node", "-e", script,
                                  str(RULESYNC), str(path)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -112,7 +112,6 @@ process.stdout.write(JSON.stringify(matter(readFileSync(process.argv[2], 'utf8')
         self.set_targets(["codexcli"])
         source = self.src / "skills/demo/SKILL.md"
         fields = (("compatibility", "Requires Python 3.12"),
-                  ("metadata", "{author: Fixture}"),
                   ("allowed-tools", "Read"))
         for field, value in fields:
             source.write_text(f"---\nname: demo\ndescription: Demo\n{field}: {value}\n---\n# Demo\n",
@@ -178,6 +177,35 @@ process.stdout.write(JSON.stringify(matter(readFileSync(process.argv[2], 'utf8')
         self.assertTrue((out / ".claude/skills/only-claude/SKILL.md").is_file())
         self.assertFalse((out / ".agents/skills/only-claude").exists())
         self.assertFalse((out / ".grok/skills/only-claude").exists())
+
+    def test_metadata_and_target_overrides_survive_generation(self):
+        source = self.src / "skills/demo/SKILL.md"
+        source.write_text("---\nname: demo\ndescription: Demo\nlicense: MIT\nmetadata:\n  owner: root\n"
+                          "grokcli:\n  license: Apache-2.0\n"
+                          "antigravity-cli:\n  metadata:\n    owner: agy\n---\n# Demo\n", encoding="utf-8")
+        self.set_targets(["codexcli", "grokcli", "antigravity-cli"], True)
+        self.assertTrue(self.apply())
+        out = self.root / "out"
+        self.assertEqual(self.frontmatter(out / ".agents/skills/demo/SKILL.md"),
+                         {"name": "demo", "description": "Demo", "license": "MIT", "metadata": {"owner": "root"}})
+        self.assertEqual(self.frontmatter(out / ".grok/skills/demo/SKILL.md"),
+                         {"name": "demo", "description": "Demo", "license": "Apache-2.0", "metadata": {"owner": "root"}})
+        self.assertEqual(self.frontmatter(out / ".gemini/config/skills/demo/SKILL.md"),
+                         {"name": "demo", "description": "Demo", "license": "MIT", "metadata": {"owner": "agy"}})
+
+    def test_disabled_model_invocation_reaches_codex_and_antigravity(self):
+        source = self.src / "skills/demo/SKILL.md"
+        source.write_text("---\nname: demo\ndescription: Demo\ndisable-model-invocation: true\n---\n# Demo\n",
+                          encoding="utf-8")
+        self.set_targets(["codexcli", "antigravity-cli"], True)
+        self.assertTrue(self.apply())
+        out = self.root / "out"
+        for directory in (".agents/skills", ".gemini/config/skills"):
+            self.assertIs(self.frontmatter(out / directory / "demo/SKILL.md")["disable-model-invocation"], True)
+        policy = out / ".agents/skills/demo/agents/openai.yaml"
+        self.assertEqual(policy.read_text(), "policy:\n  allow_implicit_invocation: false\n")
+        self.assertIn(".agents/skills/demo/agents/openai.yaml", (out / backend.MANIFEST).read_text())
+        self.assertTrue(backend.check(self.config, str(RULESYNC)))
 
     def test_generated_license_conflict_is_refused_before_output_writes(self):
         self.set_targets(["codexcli"])
@@ -1841,14 +1869,14 @@ class NpmVersionTest(unittest.TestCase):
 
     def test_every_call_rereads_the_version(self):
         self.assertEqual(self.resolve(), str(self.shim))
-        self.replace(self.entry, b'const getVersion = () => "16.39.1";', b'const getVersion = () => "16.39.2";')
-        self.refused("must be exactly 16.39.1")
+        self.replace(self.entry, b'const getVersion = () => "54.0.0";', b'const getVersion = () => "54.0.1";')
+        self.refused("must be exactly 54.0.0")
 
     def test_wrong_missing_or_ambiguous_version_is_refused(self):
         original = self.entry.read_bytes()
-        constant = b'const getVersion = () => "16.39.1";'
+        constant = b'const getVersion = () => "54.0.0";'
         for case, data, pattern in (
-                ("other constant", original.replace(constant, b'const getVersion = () => "16.40.0";'), "must be exactly"),
+                ("other constant", original.replace(constant, b'const getVersion = () => "54.1.0";'), "must be exactly"),
                 ("no constant", original.replace(constant, b'const getVersion = () => readVersion();'), "cannot confirm"),
                 ("two constants", original.replace(constant, constant + b"\n" + constant), "cannot confirm"),
                 ("other flag", original.replace(b'"-v, --version"', b'"-V, --print-version"'), "cannot confirm"),
@@ -1859,7 +1887,7 @@ class NpmVersionTest(unittest.TestCase):
                 self.refused(pattern)
         self.entry.write_bytes(original)
         package = self.modules / "rulesync/package.json"
-        self.replace(package, b'"version": "16.39.1"', b'"version": "16.39.2"')
+        self.replace(package, b'"version": "54.0.0"', b'"version": "54.0.1"')
         self.refused("must be exactly")
         self.replace(package, b'"name": "rulesync"', b'"name": "other"')
         self.refused("cannot confirm")
@@ -1882,7 +1910,7 @@ class NpmVersionTest(unittest.TestCase):
             subprocess.run(["cmd", "/c", "mklink", "/J", str(self.modules / "rulesync"), str(outside)], check=True, capture_output=True)
         else:
             (self.modules / "rulesync").symlink_to(outside, target_is_directory=True)
-        for answer, pattern in (("16.39.1", None), ("16.39.2", "must be exactly 16.39.1, not '16.39.2'")):
+        for answer, pattern in (("54.0.0", None), ("54.0.1", "must be exactly 54.0.0, not '54.0.1'")):
             answered = subprocess.CompletedProcess([], 0, answer + "\n", "")
             with self.subTest(answer=answer), patch.object(backend.subprocess, "run", return_value=answered) as run:
                 if pattern:
@@ -1895,7 +1923,7 @@ class NpmVersionTest(unittest.TestCase):
         self.assertEqual(backend._tool_command(str(self.shim), ["--version"])[1], str(self.entry))
         bundle = self.root.joinpath(*backend.BUNDLE)
         bundle.parent.mkdir()
-        bundle.write_text("console.log('16.39.1');\n")
+        bundle.write_text("console.log('54.0.0');\n")
         with self.assertRaisesRegex(backend.BackendError, "bundle does not match this adapter"):
             backend._tool_command(str(self.shim), ["--version"])
         if os.name != "nt":
@@ -1938,13 +1966,13 @@ class NativeVersionTest(unittest.TestCase):
             self.native.chmod(0o755)
 
     def test_version_answer_and_launch_failure_are_reported_distinctly(self):
-        self.native_script("16.39.1", 0)
+        self.native_script("54.0.0", 0)
         calls, counting = launches("--version")
         with counting:
             self.assertEqual(backend._resolve_executable({}, str(self.native)), str(self.native))
         self.assertEqual(len(calls), 1)
-        self.native_script("16.39.2", 0)
-        with self.assertRaisesRegex(backend.BackendError, "must be exactly 16.39.1, not '16.39.2'"):
+        self.native_script("54.0.1", 0)
+        with self.assertRaisesRegex(backend.BackendError, "must be exactly 54.0.0, not '54.0.1'"):
             backend._resolve_executable({}, str(self.native))
         self.native_script("env: node: No such file or directory 1>&2" if os.name == "nt" else "'env: node: No such file or directory' >&2", 127)
         with self.assertRaises(backend.BackendError) as caught:

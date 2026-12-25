@@ -118,8 +118,8 @@ def doctor(args, evidence, record):
         record["runtime"][name] = result.stdout.strip()
     if int(record["runtime"]["node"].lstrip("v").split(".")[0]) < 22:
         raise Blocked("Node.js 22+ is required")
-    if record["runtime"]["rulesync"] != "16.39.1":
-        raise Blocked("Target requires Rulesync 16.39.1")
+    if record["runtime"]["rulesync"] != "54.0.0":
+        raise Blocked("Target requires Rulesync 54.0.0")
     return config, rule
 
 

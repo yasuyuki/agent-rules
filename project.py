@@ -20,7 +20,7 @@ def main(argv=None):
         entry = sub.add_parser(command, help=help_text)
         entry.add_argument("--config", required=True, type=Path,
                            help="explicit Rulesync placement configuration")
-        entry.add_argument("--rulesync", help="installed Rulesync 16.39.1 executable")
+        entry.add_argument("--rulesync", help="installed Rulesync 54.0.0 executable")
         if command == "handover":
             entry.add_argument("--plan", required=True, type=Path,
                                help="explicit reviewed legacy before-state plan")

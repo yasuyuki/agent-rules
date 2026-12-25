@@ -43,7 +43,7 @@ class DetectorTest(unittest.TestCase):
                               " p=Path('scratch/project/AGENTS.md')\n p.write_text('# Wrong policy\\n')\n print('true')\n")
         self.entry.chmod(0o755)
         backend = self.root / "backend"
-        backend.write_text("#!/usr/bin/env python3\nprint('16.39.1')\n")
+        backend.write_text("#!/usr/bin/env python3\nprint('54.0.0')\n")
         backend.chmod(0o755)
         evidence = self.root / "evidence"
         evidence.mkdir()

@@ -2,14 +2,14 @@
 
 Keep your rules and skills in selected source directories, then place them in the
 native file locations for the agents you choose. Run `apply` after editing a
-source and `check` to detect drift. **Rulesync 16.39.1** generates the files;
+source and `check` to detect drift. **Rulesync 54.0.0** generates the files;
 the staging adapter protects unowned files, rejects conflicts, removes only
 owned stale output, and restores failed writes. The CLI runs only when called.
 No agent CLI, credentials, private repository or maintainer policies are required.
 
 ## Start from source
 
-Use Python 3.14 and Node.js 22+ on Linux or Windows. From this checkout, use
+Use Python 3.14 and Node.js 22.22.2+, 24.15+ or 26+ on Linux or Windows. From this checkout, use
 a virtual environment so installation does not change your global Python.
 On Linux:
 

@@ -4,10 +4,17 @@ const { isDeepStrictEqual } = require('node:util');
 
 try {
   const backendRequire = createRequire(fs.realpathSync(process.argv[2]));
-  const matter = backendRequire('gray-matter');
   const yaml = backendRequire('js-yaml');
-  // Without options gray-matter caches by text and shares the parsed data, so a
-  // target's added field would leak into the next target's identical file.
+  // Rulesync reads skill frontmatter with js-yaml 4 and ends the block at the
+  // first line that starts with ---, so this check reads the same fields.
+  const { load } = backendRequire('js-yaml-v4');
+  const frontmatter = text => {
+    const opening = /^\uFEFF?---[ \t]*(?:ya?ml)?[ \t]*(?=\r?\n)/i.exec(text);
+    if (!opening) return {};
+    const rest = text.slice(opening[0].length);
+    const end = rest.indexOf('\n---');
+    return load(end === -1 ? rest : rest.slice(0, end)) ?? {};
+  };
   const { sources, targets: requests } = JSON.parse(fs.readFileSync(0, 'utf8'));
   const sourceIds = new Set(sources.map(entry => entry.id));
   const fields = ['name', 'description', 'license', 'compatibility', 'metadata', 'allowed-tools'];
@@ -25,7 +32,7 @@ try {
     for (const entry of sources) {
       const id = entry.id;
       let source;
-      try { source = matter(Buffer.from(entry.sourceBase64, 'base64').toString('utf8'), {}).data; }
+      try { source = frontmatter(Buffer.from(entry.sourceBase64, 'base64').toString('utf8')); }
       catch (error) { fail(id, 'frontmatter', error.message); }
       const targets = source.targets ?? ['*'];
       if (!Array.isArray(targets) || !targets.every(value => typeof value === 'string')) fail(id, 'targets', 'expected an array of strings');
@@ -33,7 +40,7 @@ try {
       const expectedFields = {};
       for (const field of fields) {
         let expected = source[field];
-        const sectionFields = target === 'claudecode' || target === 'opencode'
+        const sectionFields = ['claudecode', 'opencode', 'grokcli', 'antigravity-cli'].includes(target)
           ? ['license', 'compatibility', 'metadata'] : target === 'cursor' ? ['metadata'] : [];
         if (sectionFields.includes(field) && source[target]?.[field] != null) expected = source[target][field];
         if (expected === undefined) continue;
@@ -44,7 +51,7 @@ try {
       if (!output) fail(id, 'output', 'targeted skill was not generated');
       const text = Buffer.from(output.generatedBase64, 'base64').toString('utf8');
       let result;
-      try { result = matter(text, {}).data; }
+      try { result = frontmatter(text); }
       catch (error) { fail(id, 'generated frontmatter', error.message); }
       let changed = false;
       for (const [field, expected] of Object.entries(expectedFields)) {

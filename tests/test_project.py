@@ -190,8 +190,8 @@ class ProjectCliTests(unittest.TestCase):
             self.assertEqual((root/'project/AGENTS.md').read_text().strip(), 'Only the selected project policy.')
             parser = """const {createRequire} = require('node:module');
 const {readFileSync, realpathSync} = require('node:fs');
-const matter = createRequire(realpathSync(process.argv[1]))('gray-matter');
-process.stdout.write(JSON.stringify(process.argv.slice(2).map(p => matter(readFileSync(p, 'utf8')).data)));"""
+const {load} = createRequire(realpathSync(process.argv[1]))('js-yaml-v4');
+process.stdout.write(JSON.stringify(process.argv.slice(2).map(p => load(readFileSync(p, 'utf8').split(/^---$/m)[1]))));"""
             parsed = subprocess.run([shutil.which('node') or 'node', '-e', parser,
                                      os.environ['RULESYNC_EXECUTABLE'],
                                      *[str(root / 'project' / target / 'skills/license-proof/SKILL.md')

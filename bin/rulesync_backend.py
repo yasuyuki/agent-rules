@@ -18,7 +18,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-VERSION = "16.39.1"
+VERSION = "54.0.0"
 MANIFEST = ".rulesync-ownership.json"
 JOURNAL = ".rulesync-transaction.json"
 AGY_SKILLS = ".gemini/config/skills/"
@@ -246,7 +246,7 @@ def _npm_entry(executable: Path) -> Path | None:
 def _check_npm_version(entry: Path) -> None:
     """Read the version `rulesync --version` prints from the entry it runs.
 
-    Rulesync 16.39.1 prints `getVersion()`, a single string constant in that
+    Rulesync 54.0.0 prints `getVersion()`, a single string constant in that
     entry. A launch would only load the same file to print it.
     """
     package = entry.parents[2] / "package.json"
@@ -270,7 +270,7 @@ def _check_npm_version(entry: Path) -> None:
 BUNDLE = ("rulesync-bundle", "rulesync.mjs")
 # The output of `npm run bundle` for package-lock.json. The lock stays the pin;
 # this digest only admits the one file esbuild derives from it.
-BUNDLE_SHA256 = "24d413f5a41a978649ebcadc283ae02499b31d1bf73864d2ecc633a676d60740"
+BUNDLE_SHA256 = "fb87642b2ee9b07f73067ae07fbfb86b144efacee5cd33452d71994c349b1f6b"
 
 
 def _rulesync_script(entry: Path) -> Path:
@@ -377,7 +377,7 @@ def _output_mode(mode: int) -> int:
 
     Those write bits come from the umask of whoever made the source checkout or
     ran generation, not from the declaration, so carrying them made identical
-    sources check differently. The kept bits are those Rulesync 16.39.1 carries
+    sources check differently. The kept bits are those Rulesync 54.0.0 carries
     for executable files. Windows modes only reflect the read-only attribute.
     """
     return stat.S_IMODE(mode) & (0o777 if os.name == "nt" else 0o755)
@@ -415,7 +415,7 @@ def _antigravity_global_rules(config: dict) -> dict[str, tuple[bytes, int]]:
     """Place agy user rules as separate always-on files.
 
     agy keeps only the first 24,000 bytes of ~/.gemini/GEMINI.md, the single
-    global rule file Rulesync 16.39.1 writes, but loads each always-on file in
+    global rule file Rulesync 54.0.0 writes, but loads each always-on file in
     ~/.gemini/config/rules/ separately.
     """
     placed: dict[str, tuple[bytes, int]] = {}
@@ -639,7 +639,7 @@ def _generate(config: dict, executable: str) -> dict[str, tuple[bytes, int]]:
                         raise BackendError(f"one Rulesync run cannot attribute {rel} among {label}")
                     target = owners[0]
                     if target == "antigravity-cli" and rel.startswith(AGY_LEGACY_SKILLS):
-                        # Rulesync 16.39.1 still writes the pre-1.3 root, which agy
+                        # Rulesync 54.0.0 still writes the pre-1.3 root, which agy
                         # 1.3 moves once to ~/.gemini/config/skills/ and no longer reads.
                         rel = AGY_SKILLS + rel[len(AGY_LEGACY_SKILLS):]
                     value = (item.read_bytes(), _output_mode(item.stat().st_mode))

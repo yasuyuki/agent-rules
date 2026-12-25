@@ -20,8 +20,8 @@ input under test. The public agent-rules CLI and Rulesync generate output.
 
 ## Launch and Doctor
 
-Run on Linux with Python 3.14, Git, Node.js 22+, an installed agent-rules CLI,
-and the target's pinned Rulesync 16.39.1 executable. Use existing installations.
+Run on Linux with Python 3.14, Git, Node.js 22.22.2+, 24.15+ or 26+, an installed agent-rules CLI,
+and the target's pinned Rulesync 54.0.0 executable. Use existing installations.
 This recipe installs nothing and launches no agent or server.
 
 From the selected agent-environment root, set `verification_skill` to the
