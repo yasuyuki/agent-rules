@@ -32,6 +32,9 @@ RUNS = (
         ("rerun-skips-task", "AdoptedLeavesNoTask", "violated"),
         ("pending-retire-adopts", "AdoptedLeavesNoTask", "violated"),
         ("apply-trusts-precheck", "AdoptedIsLive", "violated"),
+        ("reuse-unfinished-install", "SwitchResumes", "violated"),
+        ("build-without-clear", "InstallResumes", "violated"),
+        ("wheel-copied-in-place", "InstallResumes", "violated"),
         ("ignore-checks", "AdoptedAfterChecks", "violated"),
     ]
 )

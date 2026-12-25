@@ -181,7 +181,7 @@ Ready ==
   /\ ReviewIdle /\ turnOpen
   /\ bound /\ ~suspended /\ ~PausedAtStop /\ active
 
-\* L271-272: a demand was made and no receipt is new since.
+\* L288-289: a demand was made and no receipt is new since.
 StopNoNewEvidence ==
   /\ Ready
   /\ checkpoint /\ continuation /\ ~newTools
@@ -190,7 +190,7 @@ StopNoNewEvidence ==
                  anyTools, resumed, managed, lastResume, ended, blockedNoTool,
                  doubleBlock, userPaused, review, raced>>
 
-\* L141-144, L242, L273-300: the review runs on the cache read at Stop.
+\* L141-144, L242, L290-318: the review runs on the cache read at Stop.
 StartStopReview ==
   /\ Ready
   /\ ~(checkpoint /\ continuation /\ ~newTools)
@@ -235,7 +235,7 @@ HandOff ==
   /\ UNCHANGED <<bound, active, suspended, anyTools, lastResume,
                  ended, blockedNoTool, doubleBlock>>
 
-\* L320-330: continue with progress the hook accepts.
+\* L338-348: continue with progress the hook accepts.
 ReviewerContinueAccepted ==
   /\ Assess
   /\ review.resumed \/ ~checkpoint \/ newTools \/ Mutation = "trust-advanced"
@@ -245,16 +245,18 @@ ReviewerContinueAccepted ==
   /\ interrupted' = review.interrupted /\ handoff' = review.handoff
   /\ UNCHANGED <<bound, active, suspended, anyTools, lastResume, ended>>
 
-\* L331-332: continue without accepted progress.
+\* L349-350: continue without accepted progress.
 ReviewerContinueWithoutProgress == Assess /\ HandOff
 
-\* L273-300, L331-332: the contract or the review fails, or says unverified.
+\* L290-318, L349-350: the contract or the review fails, or says unverified. A verdict
+\* that stop_review.py `validate` refuses, such as unmanaged with a next action, fails
+\* the review.
 ReviewerUnverified == Assess /\ HandOff
 
-\* L337: stopped as blocked.
+\* L355: stopped as blocked.
 ReviewerBlocked == Assess /\ HandOff
 
-\* L333-336: stopped as cancelled.
+\* L351-354: stopped as cancelled.
 ReviewerCancelled ==
   /\ Assess
   /\ active' = FALSE /\ interrupted' = FALSE /\ continuation' = FALSE
@@ -262,7 +264,7 @@ ReviewerCancelled ==
   /\ managed' = TRUE
   /\ UNCHANGED <<bound, suspended, anyTools, lastResume, blockedNoTool, doubleBlock>>
 
-\* L338-343: complete, backed by some receipt (L303).
+\* L356-361: complete, backed by some receipt (L321).
 ReviewerComplete ==
   /\ Assess
   /\ anyTools \/ Mutation = "complete-without-receipts"
@@ -272,13 +274,13 @@ ReviewerComplete ==
   /\ interrupted' = review.interrupted /\ handoff' = review.handoff
   /\ UNCHANGED <<bound, suspended, anyTools, lastResume, blockedNoTool, doubleBlock>>
 
-\* L303-308: complete with no receipt becomes unverified.
+\* L321-326: complete with no receipt becomes unverified.
 ReviewerCompleteWithoutEvidence ==
   /\ Assess
   /\ ~anyTools /\ Mutation # "complete-without-receipts"
   /\ HandOff
 
-\* L338-343: unmanaged before any managed verdict.
+\* L356-361: unmanaged before any managed verdict.
 ReviewerUnmanaged ==
   /\ Assess
   /\ ~managed
@@ -288,7 +290,7 @@ ReviewerUnmanaged ==
   /\ UNCHANGED <<bound, suspended, anyTools, managed, lastResume,
                  blockedNoTool, doubleBlock>>
 
-\* L309-314: unmanaged after a managed verdict becomes unverified.
+\* L327-332: unmanaged after a managed verdict becomes unverified.
 ReviewerUnmanagedAfterWork ==
   /\ Assess
   /\ managed

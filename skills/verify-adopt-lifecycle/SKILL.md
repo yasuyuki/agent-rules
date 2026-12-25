@@ -1,6 +1,6 @@
 ---
 name: verify-adopt-lifecycle
-description: Model-check with TLA+ that agent-environment's runtimes/adopt_lifecycle.py `adopt` resumes when the same command runs again after a run that stopped at any step, and reports "adopted" only once the switch is live, its checks passed and its task is retired. Use when a change touches adopt, install, reusable, integrate, resume, delete_branch, edit, repin, reselect_exports, apply or live_checkout in runtimes/adopt_lifecycle.py.
+description: Model-check with TLA+ that agent-environment's runtimes/adopt_lifecycle.py `adopt` resumes when the same command runs again after a run that stopped at any step, and reports "adopted" only once the switch is live, its checks passed and its task is retired. Use when a change touches adopt, install, verify_install, reusable, build_prefix, verify_package, integrate, resume, delete_branch, edit, repin, repin_package, reselect_exports, apply or live_checkout in runtimes/adopt_lifecycle.py.
 license: MIT
 ---
 
@@ -31,37 +31,42 @@ outside cause produced; the two `*Resumes` invariants read it.
 ## Coverage
 
 The covered code is `adopt` in `runtimes/adopt_lifecycle.py` of
-agent-environment, with `live_checkout`, `install`, `reusable`, `integrate`,
-`resume`, `delete_branch`, `edit`, `repin`, `reselect_exports`, `apply` and
+agent-environment, with `live_checkout`, `install`, `verify_install`, `reusable`,
+`build_prefix`, `verify_package`, `integrate`, `resume`, `delete_branch`, `edit`,
+`repin`, `repin_package`, `package_tree_sha256`, `reselect_exports`, `apply` and
 `launch`. Each action is one step:
 
 | Action | Code |
 | --- | --- |
 | `LiveCheckout` | `live_checkout`: fetch and `merge --ff-only` |
-| `ReuseOld`, `ReuseInstall` | the reuse loop in `install` over `[old, *sorted(glob(version-*))]`; `reusable` skips a prefix without an interpreter |
+| `ReuseOld`, `ReuseInstall` | the reuse loop in `install` over `[old, *sorted(glob(version-*))]`; `reusable` accepts only what `verify_install` does: an interpreter, `*.py` modules equal to the source, and through `verify_package` the metadata, launcher and `RECORD` that pip writes after them |
 | `HitHalfDir` | mutation `install-reuses-half-prefix` only: the loop raising on a prefix without an interpreter |
-| `BuildStart`, `VenvDone`, `PipDone` | the wheel build, `python -m venv <prefix>` and the offline `pip install` in `install` |
+| `BuildStart`, `KeepWheel` | `install`: the wheel build, then its copy to `.part` and the rename to its kept name |
+| `VenvDone`, `PipDone` | `build_prefix`: `python -m venv --clear <prefix>`, which deletes an unfinished prefix of the same name, and the offline `pip install`; then `verify_install` in `install` |
+| `HitTornWheel`, `PipSkips` | mutations `wheel-copied-in-place` and `build-without-clear` only: `install` raising on a truncated kept wheel, and on an unfinished install that pip took for installed |
 | `Precheck` | `rulesync_states` before the switch in `adopt` |
 | `Begin*`, `Subject` | `integrate`: `begin` when the worktree path is missing; when HEAD's subject is not the switch subject, `git restore --source=HEAD --staged --worktree`, then `edit` |
-| `Repin`, `Grep`, `Reselect` | `edit`: `repin`, `git grep -l -F old` and its rewrites, `reselect_exports` |
+| `Repin`, `Grep`, `Reselect` | `edit`: `repin` of `pins` and, through `repin_package` and `verify_package`, of `package_pin`; `git grep -l -F old` and its rewrites, `reselect_exports` |
+| `RepinRefuses` | mutation `reuse-unfinished-install` only: `repin` raising because the reused install has no launcher or fails `verify_package` |
 | `Add`, `Commit` | `integrate`: `git add` of what `edit` returned, then commit |
 | `FinishRefuses`, `Integrate`, `ChecksPass`, `ChecksFail`, `Retire`, `RetirePending` | `lifecycle finish --wait-checks --users-released` with the plan `{}`, and `integrate`'s raise on unsuccessful `integration_checks` or an unretired task |
 | `FastForward`, `DeleteBranch` | `integrate`: ff of the live checkout, then `delete_branch` |
 | `Resume` | `resume`, which `adopt` calls when the live checkout already names the install: `integrate` when the task worktree exists, else `delete_branch` |
 | `Verify`, `Apply`, `Launch` | `adopt`'s `still selects` test, `apply`, `launch` |
-| `Fault` | a kill or an outside error at any step; a kill inside `venv` leaves the prefix without an interpreter |
+| `Fault` | a kill or an outside error at any step; a kill inside `venv` can leave the prefix without an interpreter, and one inside `pip install` can leave every module without the metadata, the launcher or the final `RECORD` |
 
-The model assumes, from the code: wheel builds are not byte-reproducible (two
-builds of one revision gave different SHA-256), so each build gets a new
-`version-<digest>` prefix; `lifecycle finish` refuses tracked changes its plan
-does not cover; it integrates into `main` before it waits for the
+The model assumes, from the code: a rerun's wheel build can give the digest of an
+earlier one or a new one, so its `version-<digest>` prefix and kept wheel can be
+those a stopped run left; without `--clear`, pip keeps an unfinished install
+that has its metadata, and exits 0 (seen with a real `pip install`);
+`lifecycle finish` refuses tracked changes its plan does not cover; it integrates into `main` before it waits for the
 integration checks; and a finish rerun on an integrated task waits for that
 commit's checks again and then retires it (workspace-lifecycle
 `tests/test_required_checks.py`). The comments in `AdoptLifecycle.tla` give the line of each
 step at the sync commit.
 
 Last confirmed against the code at agent-environment commit
-`fd08c50e8d2bf1cf1b145d1c572b17c716872638`. Move this commit forward only after
+`50895c332e5505d86ef69f340103d1dfe230b9a4`. Move this commit forward only after
 you have read every change to the covered code since it and confirmed that the
 table, the line comments and the model still describe the code.
 
@@ -70,13 +75,13 @@ table, the line comments and the model still describe the code.
 From the agent-environment checkout:
 
 ```sh
-git diff fd08c50e8d2bf1cf1b145d1c572b17c716872638 -- runtimes/adopt_lifecycle.py
+git diff 50895c332e5505d86ef69f340103d1dfe230b9a4 -- runtimes/adopt_lifecycle.py
 ```
 
 A change to any function in the table needs the check. `main`, `report`,
-`run`, `module_mismatches`, `renamed_only` and the `HOSTS` paths are outside it
-unless they change when a step fails or what it leaves behind. A
-workspace-lifecycle release that changes how `finish` treats uncovered dirty
+`run`, `module_mismatches`, `record_rows`, `python_files`, the `plain_*` helpers,
+`renamed_only` and the `HOSTS` paths are outside it unless they change when a
+step fails or what it leaves behind. A workspace-lifecycle release that changes how `finish` treats uncovered dirty
 files, or when it integrates relative to the check wait, also needs it.
 
 ## Run
@@ -95,19 +100,36 @@ It exits 0 when every job matched its expectation, 1 on any
 
 The [checker](scripts/check.py) defines the cases and expected outcomes.
 
-Each mutation removes one guard. `install-reuses-half-prefix` lets the reuse
+`none` is the current code. Every other mutation removes one guard.
+`install-reuses-half-prefix` lets the reuse
 loop raise on a prefix without an interpreter. `edit-without-restore` drops
 the restore before `edit`. `rerun-skips-task` makes `adopt` skip `resume`.
 `pending-retire-adopts` drops the raise on an unretired task.
 `apply-trusts-precheck` skips `apply` for configurations that checked true
-before the switch. `ignore-checks` drops the raise on unsuccessful
-`integration_checks`. `tests/test_adopt_lifecycle.py` in agent-environment
-fails when the real code loses any of the first four guards.
+before the switch. `reuse-unfinished-install` makes `reusable` compare only the
+modules. `build-without-clear` drops `--clear` in `build_prefix`.
+`wheel-copied-in-place` copies the kept wheel straight to its final name.
+`ignore-checks` drops the raise on unsuccessful `integration_checks`.
+`tests/test_adopt_lifecycle.py` in agent-environment fails when the real code
+loses any of these guards except those of `apply-trusts-precheck` and
+`ignore-checks`.
 
 ## Findings
 
-None is open. agent-environment#58, #59 and #60 were found by this check and
-fixed in `0ecadc4`; the first four mutations above remove those fixes.
+None is open.
+
+This check found that `SwitchResumes` broke when a run was killed inside
+`pip install`. pip writes the modules, then the dist-info metadata, then the
+launcher, and last the `RECORD` that lists it. The rerun's `reusable` compared
+only the `*.py` modules and accepted an install without a launcher, and `repin`
+then raised on every rerun. agent-environment `85f5cbf` fixed it: `reusable`
+now asks `verify_install`, `build_prefix` clears an unfinished prefix of the
+same name, and the kept wheel gets its name only once it is complete.
+`reuse-unfinished-install`, `build-without-clear` and `wheel-copied-in-place`
+each remove one part of that fix.
+
+agent-environment#58, #59 and #60 were also found by this check and fixed in
+`0ecadc4`; the first four mutations above remove those fixes.
 
 When the check finds a new product bug, add it to `FINDINGS` in
 `scripts/check.py`, so that the script reports it on every run until the fix
@@ -157,6 +179,8 @@ file, one export declaration). It assumes:
   crash recovery is workspace-lifecycle's.
 - One `apply` makes the Rulesync outputs match; the Rulesync transaction is
   checked by verify-rulesync-transaction.
+- Nothing damages a finished install. `build_prefix`'s refusal to clear a prefix
+  that the live runtime binding names is therefore never reached.
 
 It does not cover the `edit` command alone, wheel and module contents, the
 `renamed_only` export test, `launch`'s choice between `--explain` and the smoke
