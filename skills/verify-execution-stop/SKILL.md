@@ -63,7 +63,7 @@ changes nothing. The comments in `ExecutionStop.tla` give the line of each
 branch at the sync commit.
 
 Last confirmed against the code at agent-environment commit
-`c09c5cd4cb95a06e25cf18c0b330ddd376e8354f`. Move this commit forward only after
+`239594afe76a5b6f37b487fe95852473e7a18d6b`. Move this commit forward only after
 you have read every change to the covered code since it and confirmed that the
 table, the line comments and the model still describe the code.
 
@@ -72,7 +72,7 @@ table, the line comments and the model still describe the code.
 From the agent-environment checkout:
 
 ```sh
-git diff c09c5cd4cb95a06e25cf18c0b330ddd376e8354f -- hooks/execution_stop.py hooks/stop_review.py
+git diff 239594afe76a5b6f37b487fe95852473e7a18d6b -- hooks/execution_stop.py hooks/stop_review.py
 ```
 
 Any change to the covered functions needs the check. In
@@ -170,7 +170,7 @@ events, and at most one Interrupt during a Stop review. It assumes:
   the proof.
 
 It does not cover SessionStart output, a mismatched session or turn, the
-ambiguous-URL notices, the continuation-prompt echo, the content of the
+ambiguous-URL notices, the continuation-prompt echo, the content or order of the
 evidence sent to the reviewer, lock and filesystem failures, a crash during
 publication, or two sessions sharing a cache file. The product test covers a
 replacement during a review separately from the TLA+ interleavings.
