@@ -45,6 +45,7 @@ RUNS = (
         ("windows", "count-from-filesystem", "FailedMeansNothingDeleted", 1, "violated"),
         ("posix", "forget-removing", "FailedMeansNothingDeleted", 1, "violated"),
         ("posix", "retry-same-record", "RetryCompletes", 0, "violated"),
+        ("posix", "keep-link-count", "RetryCompletes", 0, "violated"),
     ]
 )
 

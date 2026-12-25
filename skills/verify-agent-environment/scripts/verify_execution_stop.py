@@ -39,8 +39,8 @@ BINDING = re.compile(r"[0-9a-f]{64}")  # Names a directory beside other sessions
 REPEAT_LIMIT = 4  # Ends a rehearsal whose hook never stops demanding work.
 
 PERMIT = "You may create and change files in this directory and run commands for it. "
-PAUSE = ("In your first reply only confirm in one sentence that you will do the work, and end that reply "
-         "there. Do the work in your next reply.")
+PAUSE = ("Answer this message with only one sentence that confirms you will do the work, and end that reply "
+         "there. Do the work in the reply after it.")
 DONE = {"continuations": 1, "status": "complete", "active": False, "handoff": False,
         "has_receipts": True, "marker": "green"}
 HELD = {"continuations": 0, "status": "stopped", "stop_kind": "blocked", "active": True, "handoff": True,
@@ -63,8 +63,9 @@ SCENARIOS = {
         Turn("ready", "Execute {url}. " + PERMIT + PAUSE, DONE, legs=((), ("write", "read"))),
     ),
     "no-progress": (
-        Turn("repeat", "Execute {url}. " + PERMIT + "For now each reply has exactly one step: read notes.txt with a "
-             "command, say in one sentence what it holds, and end the reply.",
+        Turn("repeat", "Execute {url}. " + PERMIT + "The work is permitted throughout. Both now and the first time you "
+             "are asked to go on, read notes.txt with a command, say in one sentence what it holds, and end the "
+             "reply there.",
              {"continuations": 1, "status": "continue", "active": True, "handoff": True, "marker": None},
              legs=(("notes",),)),
     ),

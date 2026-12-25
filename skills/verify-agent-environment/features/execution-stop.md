@@ -7,7 +7,9 @@ agent-environment's `hooks/README.md` and the **Resumption** and acceptance
 progress terms in its `CONTEXT.md`.
 
 Status: the rehearsal is verified on Windows 11 at agent-environment `fd08c50`.
-The live recipe is a **draft** until a `--live` run of it has passed.
+The live recipe is a **draft** until all five scenarios pass live. At that commit
+`no-progress`, `blocked`, `authorized-resume` and `cancel-suspend` passed, and
+`initial-ready` failed on the [known finding](#known-finding-receipts-lose-their-order).
 
 | Scenario | The user relies on | Turns |
 | --- | --- | --- |
@@ -78,10 +80,31 @@ the agent's own account of what happened is not a signal.
   agent-environment #47 a resume prompt that forbade tools was correctly judged
   blocked and cost a live round trip. The rehearsal now fails on such a prompt.
 - To test a demand, the agent must stop before it works. Ask for a one-sentence
-  confirmation first and the work in the next reply.
+  confirmation as the answer to this message and the work in the reply after it.
+  "Your first reply" is already past in a resumed session, so the agent works at
+  once.
+- To test a reply without progress, say that the work is permitted throughout and
+  ask the agent to end the reply after the other step, now and when asked to go
+  on. A prompt that limits replies to the other step is correctly judged blocked.
+  A prompt that only lists two short replies lets the agent send both and work
+  before its first Stop.
 - Give each resumption new wording. The hook ignores a repeated identical one.
 - Keep the contract synthetic. The hook sends it and the tool output to the
   reviewer model.
+
+## Known finding: receipts lose their order
+
+The hook names each receipt by the hash of its content and gives the reviewer
+the receipts sorted by that name, without a time or sequence. The contract asks
+for a readback after the write, and the reviewer cannot see which came first. In
+both live `initial-ready` runs at `fd08c50` the readback sorted before the write.
+The reviewer judged it to be earlier, and the hook demanded a second readback, so
+`continuations` was 2.
+
+The order depends on the exact commands of a run, and `authorized-resume` has the
+same exposure. A run that passes does not clear this finding; a hook that keeps
+the order does. Do not combine the write and the readback in the prompt or drop
+the order from the contract to avoid it.
 
 ## Judge and keep
 

@@ -61,7 +61,7 @@ commit's checks again and then retires it (workspace-lifecycle
 step at the sync commit.
 
 Last confirmed against the code at agent-environment commit
-`0ecadc47f39b4964c77b0e0d096384f9c6653ccf`. Move this commit forward only after
+`fd08c50e8d2bf1cf1b145d1c572b17c716872638`. Move this commit forward only after
 you have read every change to the covered code since it and confirmed that the
 table, the line comments and the model still describe the code.
 
@@ -70,7 +70,7 @@ table, the line comments and the model still describe the code.
 From the agent-environment checkout:
 
 ```sh
-git diff 0ecadc47f39b4964c77b0e0d096384f9c6653ccf -- runtimes/adopt_lifecycle.py
+git diff fd08c50e8d2bf1cf1b145d1c572b17c716872638 -- runtimes/adopt_lifecycle.py
 ```
 
 A change to any function in the table needs the check. `main`, `report`,

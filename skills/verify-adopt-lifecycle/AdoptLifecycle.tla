@@ -7,7 +7,7 @@
    install: the runtime binding, a rule naming the install (named by
    `git grep`), and a Rulesync export declaration (`reselect_exports`).
    Line numbers are runtimes/adopt_lifecycle.py at agent-environment
-   0ecadc47f39b4964c77b0e0d096384f9c6653ccf. Each mutation other than "none"
+   fd08c50e8d2bf1cf1b145d1c572b17c716872638. Each mutation other than "none"
    removes one guard of that code. *)
 EXTENDS Naturals, FiniteSets
 
@@ -89,16 +89,16 @@ Rerun ==
     /\ UNCHANGED <<faults, selfFail, halfDir, ready, wt, branch, wtFiles, index, committed,
                    commitFiles, remote, local, outputs, checks>>
 
-\* live_checkout (L391-400): fetch, then `merge --ff-only` to origin's default branch.
+\* live_checkout (L385-394): fetch, then `merge --ff-only` to origin's default branch.
 LiveCheckout ==
     /\ Go("start", "install")
     /\ local' = remote
     /\ UNCHANGED <<faults, selfFail, halfDir, ready, wt, branch, wtFiles, staged, index,
                    committed, commitFiles, remote, outputs, checks, prechecked>>
 
-\* install (L154-157): the loop over [old, *sorted(old.parent.glob(version-*))].
+\* install (L148-151): the loop over [old, *sorted(old.parent.glob(version-*))].
 \* After the switch, `old` is the new install and is reused first, and adopt
-\* (L410, L415-416) calls resume instead of integrate.
+\* (L404, L409-410) calls resume instead of integrate.
 ReuseOld ==
     /\ pc = "install" /\ local["runtime"] = "new"
     /\ pc' = IF Mut("rerun-skips-task") THEN "verify" ELSE "resume"
@@ -110,7 +110,7 @@ ReuseInstall ==
     /\ pc' = "precheck"
     /\ Same
 
-\* reusable (L123-130) answers False for a prefix without an interpreter. The
+\* reusable (L117-124) answers False for a prefix without an interpreter. The
 \* mutation calls venv_python on it, which raises "has no Python interpreter";
 \* sorting by digest can put it before the good install.
 HitHalfDir ==
@@ -118,7 +118,7 @@ HitHalfDir ==
     /\ Mut("install-reuses-half-prefix")
     /\ FailSelf("install")
 
-\* No match (L158-173): build a wheel and `python -m venv` a new version-<digest>
+\* No match (L152-167): build a wheel and `python -m venv` a new version-<digest>
 \* prefix. Wheel builds are not byte-reproducible, so each build gets a new prefix.
 BuildStart ==
     /\ pc = "install" /\ local["runtime"] = "old" /\ ~ready
@@ -128,22 +128,22 @@ BuildStart ==
 
 VenvDone == Go("venv", "pip") /\ Same
 
-\* pip install --no-index of the kept wheel (L174-175), then module_mismatches
-\* is empty (L176-179).
+\* pip install --no-index of the kept wheel (L168-169), then module_mismatches
+\* is empty (L170-173).
 PipDone ==
     /\ Go("pip", "precheck")
     /\ ready' = TRUE
     /\ UNCHANGED <<faults, selfFail, halfDir, wt, branch, wtFiles, staged, index,
                    committed, commitFiles, remote, local, outputs, checks, prechecked>>
 
-\* adopt (L410-413): rulesync_states before the switch; every configuration checks true.
+\* adopt (L404-407): rulesync_states before the switch; every configuration checks true.
 Precheck ==
     /\ Go("precheck", "begin")
     /\ prechecked' = TRUE
     /\ UNCHANGED <<faults, selfFail, halfDir, ready, wt, branch, wtFiles, staged, index,
                    committed, commitFiles, remote, local, outputs, checks>>
 
-\* integrate (L282): `lifecycle begin` only when the worktree path does not exist.
+\* integrate (L276): `lifecycle begin` only when the worktree path does not exist.
 Begin ==
     /\ pc = "begin" /\ wt = "none"
     /\ pc' = "subject"
@@ -156,7 +156,7 @@ BeginExisting == pc = "begin" /\ wt = "open" /\ pc' = "subject" /\ Same
 \* A retired worktree path no longer exists, so begin would reuse the task name.
 BeginRetired == pc = "begin" /\ wt = "retired" /\ FailSelf("switch")
 
-\* integrate (L287-290): `edit` runs only when HEAD's subject is not the switch
+\* integrate (L281-284): `edit` runs only when HEAD's subject is not the switch
 \* subject, after `git restore --source=HEAD --staged --worktree` returns the
 \* worktree and index to HEAD, where every file names the old install.
 Subject ==
@@ -170,8 +170,8 @@ Subject ==
               /\ UNCHANGED <<faults, selfFail, halfDir, ready, wt, branch, staged, committed,
                              commitFiles, remote, local, outputs, checks, prechecked>>
 
-\* repin (L185-198): replace the old prefix in the runtime binding and rehash its pins.
-\* `git add` always names host.runtime (L299).
+\* repin (L179-192): replace the old prefix in the runtime binding and rehash its pins.
+\* `git add` always names host.runtime (L293).
 Repin ==
     /\ Go("repin", "grep")
     /\ wtFiles' = [wtFiles EXCEPT !["runtime"] = "new"]
@@ -179,7 +179,7 @@ Repin ==
     /\ UNCHANGED <<faults, selfFail, halfDir, ready, wt, branch, index, committed,
                    commitFiles, remote, local, outputs, checks, prechecked>>
 
-\* edit (L240-243): `git grep -l -F old` lists only files that still name the old prefix,
+\* edit (L234-237): `git grep -l -F old` lists only files that still name the old prefix,
 \* then each is rewritten.
 Grep ==
     /\ Go("grep", "reselect")
@@ -188,7 +188,7 @@ Grep ==
     /\ UNCHANGED <<faults, selfFail, halfDir, ready, wt, branch, index, committed,
                    commitFiles, remote, local, outputs, checks, prechecked>>
 
-\* reselect_exports (L226): a declaration whose selected export already has the new
+\* reselect_exports (L220): a declaration whose selected export already has the new
 \* name is skipped (`target.name == current.name`) and is not returned.
 Reselect ==
     /\ Go("reselect", "add")
@@ -197,14 +197,14 @@ Reselect ==
     /\ UNCHANGED <<faults, selfFail, halfDir, ready, wt, branch, index, committed,
                    commitFiles, remote, local, outputs, checks, prechecked>>
 
-\* integrate (L299-300): git add -- host.runtime *files *declarations.
+\* integrate (L293-294): git add -- host.runtime *files *declarations.
 Add ==
     /\ Go("add", "commit")
     /\ index' = index \cup staged
     /\ UNCHANGED <<faults, selfFail, halfDir, ready, wt, branch, wtFiles, staged, committed,
                    commitFiles, remote, local, outputs, checks, prechecked>>
 
-\* integrate (L301): git commit.
+\* integrate (L295): git commit.
 Commit ==
     /\ Go("commit", "finish")
     /\ committed' = TRUE /\ commitFiles' = index /\ index' = {}
@@ -213,7 +213,7 @@ Commit ==
 
 Dirty == {f \in Files : wtFiles[f] = "new"} \ commitFiles
 
-\* lifecycle finish (L309) with the empty plan `{}` refuses tracked changes the plan
+\* lifecycle finish (L303) with the empty plan `{}` refuses tracked changes the plan
 \* does not cover, on every rerun.
 FinishRefuses == pc = "finish" /\ Dirty # {} /\ FailSelf("switch")
 
@@ -229,7 +229,7 @@ Integrate ==
     /\ UNCHANGED <<faults, selfFail, halfDir, ready, wt, branch, wtFiles, staged, index,
                    committed, commitFiles, local, outputs, prechecked>>
 
-\* _await_integration_checks on the integrated commit, inside finish (L309).
+\* _await_integration_checks on the integrated commit, inside finish (L303).
 ChecksPass ==
     /\ Go("await", "retire")
     /\ checks' = "pass"
@@ -237,7 +237,7 @@ ChecksPass ==
                    committed, commitFiles, remote, local, outputs, prechecked>>
 
 \* The checks fail: finish returns early, and integrate raises "integrated
-\* without successful checks" (L312-313). The integration stays in the default branch.
+\* without successful checks" (L306-307). The integration stays in the default branch.
 ChecksFail ==
     /\ pc = "await" /\ faults < MaxFaults
     /\ checks' = "fail"
@@ -255,7 +255,7 @@ Retire ==
                    committed, commitFiles, remote, local, outputs, checks, prechecked>>
 
 \* finish catches a retire error and returns `retirement.pending`; integrate
-\* raises "is integrated but not retired" (L318-319).
+\* raises "is integrated but not retired" (L312-313).
 RetirePending ==
     /\ pc = "retire" /\ faults < MaxFaults
     /\ faults' = faults + 1
@@ -263,14 +263,14 @@ RetirePending ==
     /\ UNCHANGED <<selfFail, halfDir, ready, wt, branch, wtFiles, staged, index,
                    committed, commitFiles, remote, local, outputs, checks, prechecked>>
 
-\* integrate (L320-321): fetch and `merge --ff-only` the live checkout.
+\* integrate (L314-315): fetch and `merge --ff-only` the live checkout.
 FastForward ==
     /\ Go("ff", "branch")
     /\ local' = remote
     /\ UNCHANGED <<faults, selfFail, halfDir, ready, wt, branch, wtFiles, staged, index,
                    committed, commitFiles, remote, outputs, checks, prechecked>>
 
-\* delete_branch (L325-335): `git branch -d` and `push --delete` of the task
+\* delete_branch (L319-329): `git branch -d` and `push --delete` of the task
 \* branch once origin's default branch has it.
 DeleteBranch ==
     /\ Go("branch", "verify")
@@ -278,19 +278,19 @@ DeleteBranch ==
     /\ UNCHANGED <<faults, selfFail, halfDir, ready, wt, wtFiles, staged, index,
                    committed, commitFiles, remote, local, outputs, checks, prechecked>>
 
-\* resume (L338-344): integrate when the task worktree still exists, which
+\* resume (L332-338): integrate when the task worktree still exists, which
 \* skips begin and edit and reruns finish; otherwise delete_branch only.
 Resume ==
     /\ pc = "resume"
     /\ pc' = IF wt = "open" THEN "begin" ELSE "branch"
     /\ Same
 
-\* adopt (L417-418): raise when the runtime binding still selects the previous install.
+\* adopt (L411-412): raise when the runtime binding still selects the previous install.
 Verify ==
     /\ pc = "verify"
     /\ IF local["runtime"] = "new" THEN pc' = "apply" /\ Same ELSE FailSelf("switch")
 
-\* apply (L351-364): for each configuration, skip when `check` is true, else apply twice;
+\* apply (L345-358): for each configuration, skip when `check` is true, else apply twice;
 \* then every configuration checks true. Rulesync's own transaction is in
 \* verify-rulesync-transaction; here one apply makes the outputs match.
 Apply ==
@@ -300,7 +300,7 @@ Apply ==
     /\ UNCHANGED <<faults, selfFail, halfDir, ready, wt, branch, wtFiles, staged, index,
                    committed, commitFiles, remote, local, checks, prechecked>>
 
-\* launch (L367-388): agent-runtime --explain resolves the new install, then "adopted" (L421).
+\* launch (L361-382): agent-runtime --explain resolves the new install, then "adopted" (L415).
 Launch == Go("launch", "adopted") /\ Same
 
 Done == pc = "adopted" /\ pc' = pc /\ Same

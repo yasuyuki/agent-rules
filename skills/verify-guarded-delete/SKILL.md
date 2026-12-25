@@ -1,6 +1,6 @@
 ---
 name: verify-guarded-delete
-description: Model-check with TLA+ that agent-environment's retention/guarded_delete.py deletes only after its record reads back and that its exit code and `completed` match what it deleted, under kills, exceptions, another writer and reruns, and that a retry after a failure that deleted nothing completes. Use when a change touches preserve_and_delete, remove, conclude, save_result, run, already_completed, inspect, write_new or read_back in retention/guarded_delete.py.
+description: Model-check with TLA+ that agent-environment's retention/guarded_delete.py deletes only after its record reads back and that its exit code and `completed` match what it deleted, under kills, exceptions, another writer and reruns, and that a retry after a failure that deleted nothing completes. Use when a change touches preserve_and_delete, remove, conclude, save_result, run, already_completed, inspect, listed_links, check_links, write_new or read_back in retention/guarded_delete.py.
 license: MIT
 ---
 
@@ -35,22 +35,23 @@ TLA+ action is one step of it:
 | Action | Code |
 | --- | --- |
 | `Inspect` | `preserve_and_delete`: `inspect` and `describe` of each target; a missing target raises |
+| `ListLinks` | `listed_links`: count the targets that name each multi-link file, then `check_links` of each target as first inspected |
 | `WriteRecord`, `RecordReadsBackWrong` | `preserve_and_delete`: `write_new`, `read_back` and `validate_record` of the record |
-| `Verify` | `preserve_and_delete`: the loop that inspects, compares `_identity` and hashes again after the record |
-| `Check` | the deletion loop: `inspect` and the `_identity` comparison before `remove` |
-| `Unlink` | `attempt.removing = entry`, then `remove`: `os.unlink` outside Windows; on Windows `CreateFileW`, the identity check on the handle, then the disposition. An `Exception` from `remove` comes before its unlink and clears `attempt.removing` |
-| `Count` | `attempt.removed.append(entry)`, then `attempt.removing = None` |
+| `Verify` | `preserve_and_delete`: the loop that inspects, compares `_identity`, calls `check_links` and hashes again after the record |
+| `Check` | the deletion loop: `inspect`, the `_identity` comparison and `check_links` before `remove` |
+| `Unlink` | `attempt.removing = entry`, then `remove`: `os.unlink` outside Windows; on Windows `CreateFileW`, the identity and link count check on the handle, then the disposition. A refused Windows call raises a `Stop` that names it. An `Exception` from `remove` comes before its unlink and clears `attempt.removing` |
+| `Count` | `attempt.removed.append(entry)`, `attempt.removing = None`, then one link less in `links` for a multi-link file |
 | `FinalRead` | the last `read_back` of the record |
 | `Fault` | any call in `preserve_and_delete` raising, or an interruption caught by `except BaseException` in `run`; between `Unlink` and `Count` only an interruption, and one inside `remove` leaves `attempt.removing` set |
 | `Conclude` | `conclude`: `surely_absent`, the `len(gone) != len(attempt.removed)` and `remaining_files` checks, then `partial` when anything is gone, `attempt.removed` is not empty or `attempt.removing` is set |
 | `SaveResult`, `SaveResultFails` | `save_result`: `write_new` and `read_back` of `FILE.result.json` |
 | `Kill` | the process is killed; nothing after runs |
-| `OutsideWrite` | another process writes a new file at a target or deletes one |
+| `OutsideWrite` | another process writes a new file at a target, rewrites a file in place under all its names, or deletes a target |
 | `Rerun` | `run` finding the record, then `already_completed` |
 | `Retry` | the caller, as step 3 of agent-environment's `rules/generated-artifact-retention.rule.md` allows, running `run` again with the same targets and a new record path |
 
 Last confirmed against the code at agent-environment commit
-`828a361d69cb0b4722977e468dd51c455d0bc942`. Move this commit forward only after
+`fd08c50e8d2bf1cf1b145d1c572b17c716872638`. Move this commit forward only after
 you have read every change to the covered functions since it and confirmed that
 the table and the model still describe the code.
 
@@ -59,11 +60,11 @@ the table and the model still describe the code.
 From the agent-environment checkout:
 
 ```sh
-git diff 828a361d69cb0b4722977e468dd51c455d0bc942 -- retention/guarded_delete.py rules/generated-artifact-retention.rule.md
+git diff fd08c50e8d2bf1cf1b145d1c572b17c716872638 -- retention/guarded_delete.py rules/generated-artifact-retention.rule.md
 ```
 
 Read the diff for the functions in the table, and for the retry wording in step
-3 of the rule, which `Retry` describes. `share`, `parse_meta`,
+3 of the rule, which `Retry` describes. `share`, `names_target`, `parse_meta`,
 `load_targets`, `relative` and argument parsing in `main` are outside this check;
 a change only there does not need it.
 
@@ -83,20 +84,23 @@ It exits 0 when every job matched its expectation, 1 on any
 
 Each invariant runs on POSIX and on Windows, first with no other writer
 (`writers=0`, the retention rule's precondition that the root is owned and
-released) and then with one write by another process (`writers=1`).
+released) and then with one write by another process (`writers=1`). Every row
+covers two separate files and two hard links to one file.
 
 The [checker](scripts/check.py) defines the cases and expected outcomes.
 
 The mutation rows prove that each promise can fail. `skip-readback` deletes
-after a record that reads back wrong. `no-handle-check` drops the identity check
-on the Windows handle in `remove`. `trust-own-count` makes `conclude` trust
-`attempt.removed` without looking at the filesystem. `rerun-without-result`
-lets `already_completed` accept a record without a completed result file.
-`count-from-filesystem` is `conclude` before the F2 fix, which looked only at
-the filesystem. `forget-removing` drops `attempt.removing`, so an interruption
-right after an unlink is missed. `retry-same-record` retries with the earlier
-record path, which `run` refuses with 2 once that record exists; this is why the
-rule says a new `--record`.
+after a record that reads back wrong. `no-handle-check` drops the identity and
+link count check on the Windows handle in `remove`. `trust-own-count` makes
+`conclude` trust `attempt.removed` without looking at the filesystem.
+`rerun-without-result` lets `already_completed` accept a record without a
+completed result file. `count-from-filesystem` is `conclude` before the F2 fix,
+which looked only at the filesystem. `forget-removing` drops `attempt.removing`,
+so an interruption right after an unlink is missed. `retry-same-record` retries
+with the earlier record path, which `run` refuses with 2 once that record
+exists; this is why the rule says a new `--record`. `keep-link-count` leaves
+`links` unchanged after a deletion, so a run over two links to one file stops at
+the second and its retry ends partial.
 
 The two checks in `conclude` overlap: removing only the `len(gone)` comparison or
 only the `remaining_files` check passes, because the other catches the same
@@ -164,11 +168,11 @@ Then advance the commit in **Coverage**.
 
 ## Scope
 
-A pass covers the model with two targets, one raised exception or bad read-back
-per run, one write by another process, any number of kills, one rerun, and one
-retry with a new record. The fault and outside-write budgets are shared between
-the run and its retry, so a retry after a fault stands for one whose cause was
-fixed. It assumes:
+A pass covers the model with two targets, separate or linked to one file, one
+raised exception or bad read-back per run, one write by another process, any
+number of kills, one rerun, and one retry with a new record. The fault and
+outside-write budgets are shared between the run and its retry, so a retry after
+a fault stands for one whose cause was fixed. It assumes:
 
 - Identity is what `_identity` compares (device, inode, size, mtime). A rewrite
   in place that keeps all four is not modeled.
@@ -182,7 +186,14 @@ fixed. It assumes:
   `os.close` failing after a successful disposition would break this; it is not
   modeled.
 
+A hard link outside the target list is not modeled. `listed_links` and
+`check_links` stop on one, and the model has only the effect of that stop, as a
+`Fault`. So a pass does not show that such a link is noticed, and a model without
+`check_links` passes too. On POSIX nothing counts the links again between
+`check_links` and `os.unlink`, the window of F1.
+
 It does not cover `--share` and `--draft`, argument and target-list validation,
-symlink targets, Windows reparse points, hardlink refusal, the target-parent
-walk, two runs racing on the same record path, fsync durability after power
-loss, or a parent directory replaced by a link between `inspect` and `unlink`.
+symlink targets, Windows reparse points, file systems without inode numbers, the
+target-parent walk, two runs racing on the same record path, fsync durability
+after power loss, or a parent directory replaced by a link between `inspect` and
+`unlink`.
