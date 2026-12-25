@@ -27,7 +27,8 @@ The [package job](../.github/workflows/ci.yml) uses
 ## Native CLI acceptance (#19)
 
 The separate [Native E2E workflow](../.github/workflows/native-e2e.yml) is an
-authenticated pilot, not part of the PR gate. It runs only from `main` on a
+authenticated pilot, not part of the PR gate. It runs weekly, after a push that
+changes its inputs, and on demand. It runs only from `main` on a
 disposable GitHub-hosted Ubuntu VM and uses the `native-e2e` Actions environment.
 That environment has a custom deployment branch policy allowing only `main`;
 the workflow also checks the ref. Fork PR code never receives these secrets.
