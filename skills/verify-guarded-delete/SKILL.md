@@ -39,7 +39,7 @@ TLA+ action is one step of it:
 | `WriteRecord`, `RecordReadsBackWrong` | `preserve_and_delete`: `write_new`, `read_back` and `validate_record` of the record |
 | `Verify` | `preserve_and_delete`: the loop that inspects, compares `_identity`, calls `check_links` and hashes again after the record |
 | `Check` | the deletion loop: `inspect`, the `_identity` comparison and `check_links` before `remove` |
-| `Unlink` | `attempt.removing = entry`, then `remove`: `os.unlink` outside Windows; on Windows `CreateFileW`, the identity and link count check on the handle, then the disposition. A refused Windows call raises a `Stop` that names it. An `Exception` from `remove` comes before its unlink and clears `attempt.removing` |
+| `Unlink` | `attempt.removing = entry`, then `remove`: `os.unlink` outside Windows; on Windows `CreateFileW` (with `FILE_WRITE_ATTRIBUTES` only for a file that `inspect` saw read-only), the identity and link count check on the handle, then the disposition. A refused Windows call raises a `Stop` that names it. An `Exception` from `remove` comes before its unlink and clears `attempt.removing` |
 | `Count` | `attempt.removed.append(entry)`, `attempt.removing = None`, then one link less in `links` for a multi-link file |
 | `FinalRead` | the last `read_back` of the record |
 | `Fault` | any call in `preserve_and_delete` raising, or an interruption caught by `except BaseException` in `run`; between `Unlink` and `Count` only an interruption, and one inside `remove` leaves `attempt.removing` set |
@@ -51,7 +51,7 @@ TLA+ action is one step of it:
 | `Retry` | the caller, as step 3 of agent-environment's `rules/generated-artifact-retention.rule.md` allows, running `run` again with the same targets and a new record path |
 
 Last confirmed against the code at agent-environment commit
-`fd08c50e8d2bf1cf1b145d1c572b17c716872638`. Move this commit forward only after
+`50895c332e5505d86ef69f340103d1dfe230b9a4`. Move this commit forward only after
 you have read every change to the covered functions since it and confirmed that
 the table and the model still describe the code.
 
@@ -60,7 +60,7 @@ the table and the model still describe the code.
 From the agent-environment checkout:
 
 ```sh
-git diff fd08c50e8d2bf1cf1b145d1c572b17c716872638 -- retention/guarded_delete.py rules/generated-artifact-retention.rule.md
+git diff 50895c332e5505d86ef69f340103d1dfe230b9a4 -- retention/guarded_delete.py rules/generated-artifact-retention.rule.md
 ```
 
 Read the diff for the functions in the table, and for the retry wording in step
@@ -111,7 +111,10 @@ runs. Only removing both breaks a promise.
 F1 is in
 [agent-environment#57](https://github.com/yasuyuki/agent-environment/issues/57)
 and was reproduced on the real code. It needs another process writing in the
-root during the run, which the retention rule excludes.
+root during the run, which the retention rule excludes. The Issue is closed: the
+docstring of `guarded_delete.py` accepts F1 as a limit of POSIX, which has no
+unlink by open file. Its row stays a `finding`, because the promise holds on
+POSIX only under that precondition.
 
 **F1, POSIX.** The run hashes both targets, writes and reads back the record and
 hashes again. In the deletion loop `inspect` finds target `a` unchanged. Another

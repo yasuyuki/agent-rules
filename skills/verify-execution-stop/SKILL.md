@@ -55,7 +55,7 @@ of agent-environment, including `active_request`, `new_request`,
 | `StartStopReview` | `handle` takes a cache snapshot and starts the resolver and reviewer outside the lock |
 | `InterruptDuringReview` | Interrupt writes a handoff and pauses the active request under the lock |
 | `DiscardStopReview` | Stop reacquires the lock, sees the cache changed and returns without publishing the assessment |
-| `Reviewer*` | Stop applies a verdict from `assess_stop` if the snapshot still matches. The verdict branches include receipt and progress checks and the downgrade of `unmanaged` for managed work. |
+| `Reviewer*` | Stop applies a verdict from `assess_stop` if the snapshot still matches. The verdict branches include receipt and progress checks and the downgrade of `unmanaged` for managed work. A verdict that `validate` refuses, such as `unmanaged` with a `next_action`, is `ReviewerUnverified`. |
 
 Turn identity, session identity and the private cache path are not modeled:
 the model is one session, and an event for another turn returns a notice and
@@ -63,7 +63,7 @@ changes nothing. The comments in `ExecutionStop.tla` give the line of each
 branch at the sync commit.
 
 Last confirmed against the code at agent-environment commit
-`239594afe76a5b6f37b487fe95852473e7a18d6b`. Move this commit forward only after
+`50895c332e5505d86ef69f340103d1dfe230b9a4`. Move this commit forward only after
 you have read every change to the covered code since it and confirmed that the
 table, the line comments and the model still describe the code.
 
@@ -72,7 +72,7 @@ table, the line comments and the model still describe the code.
 From the agent-environment checkout:
 
 ```sh
-git diff 239594afe76a5b6f37b487fe95852473e7a18d6b -- hooks/execution_stop.py hooks/stop_review.py
+git diff 50895c332e5505d86ef69f340103d1dfe230b9a4 -- hooks/execution_stop.py hooks/stop_review.py
 ```
 
 Any change to the covered functions needs the check. In
@@ -80,6 +80,8 @@ Any change to the covered functions needs the check. In
 `stop_kind` or transition actions does; prompts, the Codex call and output
 parsing are outside it. `resolve_contract` and `main` are outside it too,
 except that `main` turns any failure into a notice without writing the cache.
+So are `failure_detail`, which only words the reason of a failed review, and
+`main`'s reading of the session's permission profile, which writes no cache.
 
 ## Run
 
