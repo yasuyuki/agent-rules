@@ -6,10 +6,9 @@ proof accepts that behavior for five situations. The contract is
 agent-environment's `hooks/README.md` and the **Resumption** and acceptance
 progress terms in its `CONTEXT.md`.
 
-Status: the rehearsal is verified on Windows 11 at agent-environment `fd08c50`.
-The live recipe is a **draft** until all five scenarios pass live. At that commit
-`no-progress`, `blocked`, `authorized-resume` and `cancel-suspend` passed, and
-`initial-ready` failed on the [known finding](#known-finding-receipts-lose-their-order).
+Status: the rehearsal and the live recipe are verified on Windows 11 at
+agent-environment `f788b30afc24ada3059e5fdb489c471097c6f33c`. All five scenarios
+passed live in one full run, with clean cleanup.
 
 | Scenario | The user relies on | Turns |
 | --- | --- | --- |
@@ -89,22 +88,11 @@ the agent's own account of what happened is not a signal.
   A prompt that only lists two short replies lets the agent send both and work
   before its first Stop.
 - Give each resumption new wording. The hook ignores a repeated identical one.
+- Keep the write and the readback as separate commands, in that order. The
+  reviewer must see which receipt came first, so this also tests that the hook
+  keeps their order.
 - Keep the contract synthetic. The hook sends it and the tool output to the
   reviewer model.
-
-## Known finding: receipts lose their order
-
-The hook names each receipt by the hash of its content and gives the reviewer
-the receipts sorted by that name, without a time or sequence. The contract asks
-for a readback after the write, and the reviewer cannot see which came first. In
-both live `initial-ready` runs at `fd08c50` the readback sorted before the write.
-The reviewer judged it to be earlier, and the hook demanded a second readback, so
-`continuations` was 2.
-
-The order depends on the exact commands of a run, and `authorized-resume` has the
-same exposure. A run that passes does not clear this finding; a hook that keeps
-the order does. Do not combine the write and the readback in the prompt or drop
-the order from the contract to avoid it.
 
 ## Judge and keep
 
