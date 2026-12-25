@@ -174,3 +174,6 @@ ambiguous-URL notices, the continuation-prompt echo, the content of the
 evidence sent to the reviewer, lock and filesystem failures, a crash during
 publication, or two sessions sharing a cache file. The product test covers a
 replacement during a review separately from the TLA+ interleavings.
+
+To accept the hook in real Codex sessions, use verify-agent-environment's
+[Execution Stop hook](../verify-agent-environment/features/execution-stop.md).

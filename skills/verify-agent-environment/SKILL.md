@@ -1,10 +1,14 @@
 ---
 name: verify-agent-environment
-description: Verify agent-environment's Rulesync source composition through apply and check in a disposable project, with retained output, collision protection, and cleanup evidence.
+description: Verify agent-environment in disposable state with retained evidence and cleanup. Use for its Rulesync source composition through apply and check, or to accept its Codex execution Stop hook (first demand, no-progress stop, blocked, resume, cancel, suspend) in rehearsal or live Codex sessions.
 license: MIT
 ---
 
 # Verify agent-environment
+
+For the Codex execution Stop hook, `hooks/execution_stop.py`, follow
+[Execution Stop hook](features/execution-stop.md). It has its own complete recipe.
+The rest of this file is the Rulesync composition proof.
 
 Verified on Linux with Codex through the complete recipe and a fresh-session
 replay. Each later run needs fresh evidence.

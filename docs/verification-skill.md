@@ -10,6 +10,8 @@ For agent-environment's current Rulesync source composition, use
 [verify-agent-environment](../skills/verify-agent-environment/SKILL.md) and its
 [feature map](../skills/verify-agent-environment/features/README.md).
 It drives installed `agent-rules apply/check` on copied synthetic inputs.
+The same skill accepts agent-environment's
+[Codex execution Stop hook](../skills/verify-agent-environment/features/execution-stop.md).
 The placement skill exercises the historical `place.py` entry. The current
 Rulesync route has its own composition proof.
 
